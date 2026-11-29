@@ -59,7 +59,8 @@ export default function ActiveUsersPage() {
   const { data, isLoading, isFetching, refetch } = useFetchUsersQuery(filter);
   const users = data?.users || [];
   const totalFound = data?.total || 0;
-  const summary = data?.summary;
+  const summary: any = data?.summary;
+  const isSubAdmin = Boolean(summary?.isSubAdmin);
 
   const [selectedUserForPassword, setSelectedUserForPassword] = useState<any>(null);
   const [selectedUserForWithdraw, setSelectedUserForWithdraw] = useState<any>(null);
@@ -209,13 +210,19 @@ export default function ActiveUsersPage() {
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
               <Activity className="w-6 h-6 text-emerald-400" />
-              <span>Active Users &amp; Player GGR Tracker</span>
+              <span>
+                {isSubAdmin
+                  ? "My Active Players Tracker"
+                  : "Active Users & Player GGR Tracker"}
+              </span>
               <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                 {totalFound} Found
               </Badge>
             </h1>
             <p className="text-xs text-gray-400 mt-1">
-              Real-time online players, active in-game sessions, and exact GGR fee consumed per player.
+              {isSubAdmin
+                ? "Real-time online players, active in-game sessions, and player activity."
+                : "Real-time online players, active in-game sessions, and exact GGR fee consumed per player."}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -308,23 +315,31 @@ export default function ActiveUsersPage() {
             </CardContent>
           </Card>
 
-          {/* Card 4: Total GGR Deducted */}
+          {/* Card 4: Total GGR Deducted (Super Admin) or Online Right Now (Sub-Admin) */}
           <Card className="bg-gray-900/90 border-rose-500/30 shadow-md">
             <CardHeader className="p-3 sm:p-4 pb-1 sm:pb-2">
               <CardDescription className="text-[11px] sm:text-xs text-rose-300 font-semibold flex items-center justify-between gap-1">
-                <span className="truncate">Total GGR Deducted</span>
+                <span className="truncate">
+                  {isSubAdmin ? "Online Right Now" : "Total GGR Deducted"}
+                </span>
                 <Flame className="w-4 h-4 text-rose-400 shrink-0" />
               </CardDescription>
               <CardTitle className="text-base sm:text-xl md:text-2xl font-extrabold text-rose-400 font-mono truncate">
-                -৳{" "}
-                {(summary?.totalGgrDeducted ?? 0).toLocaleString("en-IN", {
-                  minimumFractionDigits: 2,
-                })}
+                {isSubAdmin
+                  ? summary?.onlineNowCount ?? 0
+                  : `-৳ ${(summary?.totalGgrDeducted ?? 0).toLocaleString(
+                      "en-IN",
+                      {
+                        minimumFractionDigits: 2,
+                      }
+                    )}`}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-0">
               <p className="text-[10px] sm:text-xs text-gray-400 truncate">
-                GGR fee deducted by SoftAPI
+                {isSubAdmin
+                  ? "Players active in last 30 mins"
+                  : "GGR fee deducted by SoftAPI"}
               </p>
             </CardContent>
           </Card>
@@ -356,12 +371,14 @@ export default function ActiveUsersPage() {
                 >
                   Active Today (24h)
                 </TabsTrigger>
-                <TabsTrigger
-                  value="top_ggr"
-                  className="text-xs sm:text-sm py-1.5 px-2 truncate cursor-pointer"
-                >
-                  Top GGR Consumed
-                </TabsTrigger>
+                {!isSubAdmin && (
+                  <TabsTrigger
+                    value="top_ggr"
+                    className="text-xs sm:text-sm py-1.5 px-2 truncate cursor-pointer"
+                  >
+                    Top GGR Consumed
+                  </TabsTrigger>
+                )}
               </TabsList>
             </Tabs>
 
@@ -433,9 +450,11 @@ export default function ActiveUsersPage() {
                     <TableHead className="font-semibold text-gray-300">
                       Player Net Loss
                     </TableHead>
-                    <TableHead className="font-semibold text-gray-300">
-                      GGR Deducted
-                    </TableHead>
+                    {!isSubAdmin && (
+                      <TableHead className="font-semibold text-gray-300">
+                        GGR Deducted
+                      </TableHead>
+                    )}
                     <TableHead className="font-semibold text-gray-300">
                       Deposits / Withdraws
                     </TableHead>
@@ -525,15 +544,17 @@ export default function ActiveUsersPage() {
                           </span>
                         </TableCell>
 
-                        {/* GGR Deducted */}
-                        <TableCell>
-                          <Badge className="bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-xs">
-                            -৳{" "}
-                            {ggrCut.toLocaleString("en-IN", {
-                              minimumFractionDigits: 2,
-                            })}
-                          </Badge>
-                        </TableCell>
+                        {/* GGR Deducted (Super Admin only) */}
+                        {!isSubAdmin && (
+                          <TableCell>
+                            <Badge className="bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-xs">
+                              -৳{" "}
+                              {ggrCut.toLocaleString("en-IN", {
+                                minimumFractionDigits: 2,
+                              })}
+                            </Badge>
+                          </TableCell>
+                        )}
 
                         {/* Deposits / Withdraws */}
                         <TableCell>

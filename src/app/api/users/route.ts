@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
 
+const MAX_IP_GEO_CACHE = 5000;
 const globalIpGeoCache = globalThis as unknown as {
   __adminIpGeoCache?: Map<
     string,
@@ -12,6 +13,14 @@ const adminIpGeoCache =
   globalIpGeoCache.__adminIpGeoCache ??
   new Map<string, { location: string; isp?: string; cachedAt: number }>();
 globalIpGeoCache.__adminIpGeoCache = adminIpGeoCache;
+
+function cacheIpGeo(ip: string, entry: { location: string; isp?: string; cachedAt: number }) {
+  if (adminIpGeoCache.size >= MAX_IP_GEO_CACHE) {
+    const oldest = adminIpGeoCache.keys().next().value;
+    if (oldest) adminIpGeoCache.delete(oldest);
+  }
+  adminIpGeoCache.set(ip, entry);
+}
 
 function parseDeviceLabel(userAgent?: string, platform?: string): string {
   const ua = (userAgent || "").toLowerCase();
@@ -105,7 +114,7 @@ async function resolveIpBatch(
                 isp: item.isp || undefined,
                 cachedAt: now,
               };
-              adminIpGeoCache.set(item.query, entry);
+              cacheIpGeo(item.query, entry);
               result.set(item.query, { location, isp: entry.isp });
             }
           }
@@ -482,9 +491,12 @@ export async function GET(req: NextRequest) {
       // Exact GGR deducted based on net loss (never inflated by intermediate wins that were lost back)
       const netGgrFromHistory = Math.max(0, userGgrFromBetsMap.get(user.id) ?? 0);
       const fallbackGgr = playerNetLoss * 0.06;
-      const ggrDeducted = Number(
-        (historyBet > 0 ? netGgrFromHistory : fallbackGgr).toFixed(2)
-      );
+      const ggrDeducted =
+        currentRole === "SUBADMIN"
+          ? 0
+          : Number(
+              (historyBet > 0 ? netGgrFromHistory : fallbackGgr).toFixed(2)
+            );
 
       const totalDeposit = depositMap.get(user.id) ?? 0;
       const totalWithdraw = withdrawMap.get(user.id) ?? 0;
@@ -668,8 +680,10 @@ export async function GET(req: NextRequest) {
         activeTodayCount,
         appActiveCount,
         webActiveCount,
+        isSubAdmin: currentRole === "SUBADMIN",
         totalPlayerNetLoss: Number(totalPlayerNetLoss.toFixed(2)),
-        totalGgrDeducted: Number(totalGgrDeducted.toFixed(2)),
+        totalGgrDeducted:
+          currentRole === "SUBADMIN" ? 0 : Number(totalGgrDeducted.toFixed(2)),
       },
       users: paginatedUsers,
     });

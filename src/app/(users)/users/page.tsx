@@ -38,6 +38,7 @@ const Users: React.FC = () => {
   const { data, isLoading, isFetching, refetch } = useFetchUsersQuery(filter);
   const users = data?.users;
   const totalFound = data?.total;
+  const isSubAdmin = Boolean((data as any)?.summary?.isSubAdmin);
 
   const [selectedUserForPassword, setSelectedUserForPassword] = useState<any>(null);
   const [selectedUserForWithdraw, setSelectedUserForWithdraw] = useState<any>(null);
@@ -192,7 +193,9 @@ const Users: React.FC = () => {
                 <TableHead className="font-semibold text-gray-300">Deposits / Withdraws</TableHead>
                 <TableHead className="font-semibold text-gray-300">Bonuses (Daily/Ref/Spin)</TableHead>
                 <TableHead className="font-semibold text-gray-300">Total Bet & Win</TableHead>
-                <TableHead className="font-semibold text-gray-300">GGR Deducted & Loss</TableHead>
+                <TableHead className="font-semibold text-gray-300">
+                  {isSubAdmin ? "Player Net Loss" : "GGR Deducted & Loss"}
+                </TableHead>
                 <TableHead className="font-semibold text-gray-300">Win Rate</TableHead>
                 <TableHead className="font-semibold text-gray-300">Account</TableHead>
                 <TableHead className="text-right font-semibold text-gray-300">Actions</TableHead>
@@ -295,9 +298,11 @@ const Users: React.FC = () => {
                     {/* GGR Deducted & Player Net Loss */}
                     <TableCell>
                       <div className="flex flex-col text-xs font-mono space-y-0.5">
-                        <span className="text-rose-400 font-bold">
-                          GGR: -৳ {(user.bettingRecord?.ggrDeducted ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                        </span>
+                        {!isSubAdmin && (
+                          <span className="text-rose-400 font-bold">
+                            GGR: -৳ {(user.bettingRecord?.ggrDeducted ?? 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                          </span>
+                        )}
                         <span className="text-[10px] text-gray-400">
                           User Loss: ৳ {(user.bettingRecord?.playerNetLoss ?? Math.max(0, totalBet - totalWin)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </span>
@@ -488,7 +493,9 @@ const Users: React.FC = () => {
                   <SelectItem value="all">All Users</SelectItem>
                   <SelectItem value="active">Active Users</SelectItem>
                   <SelectItem value="playing">Live In-Game Now</SelectItem>
-                  <SelectItem value="top_ggr">Highest GGR Consumed</SelectItem>
+                  {!isSubAdmin && (
+                    <SelectItem value="top_ggr">Highest GGR Consumed</SelectItem>
+                  )}
                   <SelectItem value="unbanned">Unbanned Only</SelectItem>
                   <SelectItem value="banned">Banned Only</SelectItem>
                 </SelectContent>

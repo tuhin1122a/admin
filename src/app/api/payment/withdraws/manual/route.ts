@@ -76,10 +76,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Sub-Admin check
+    // Sub-Admin check: strictly require user.subAdminId === currentAdminId
     if (
       currentRole === "SUBADMIN" &&
-      user.subAdminId &&
       user.subAdminId !== currentAdminId
     ) {
       return NextResponse.json(

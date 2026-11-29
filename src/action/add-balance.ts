@@ -9,12 +9,17 @@ import { z } from "zod";
 
 export async function searchUsers(searchTerm: string) {
   if (!searchTerm.trim()) return [];
+  const session = await auth();
+  if (!session?.user) return [];
+  const currentRole = (session.user as any)?.role;
+  const adminId = session.user.id;
 
   return await db.user.findMany({
     where: {
+      ...(currentRole === "SUBADMIN" ? { subAdminId: adminId } : {}),
       OR: [
-        { phone: { contains: searchTerm } },
-        { playerId: { contains: searchTerm } },
+        { phone: { contains: searchTerm, mode: "insensitive" } },
+        { playerId: { contains: searchTerm, mode: "insensitive" } },
       ],
     },
     take: 10,
@@ -31,16 +36,32 @@ export async function addBalanceToUsers(
     throw new Error("At least one user must be selected");
   }
 
-  if (amountDecimal <= 0) {
+  if (!Number.isFinite(amountDecimal) || amountDecimal <= 0) {
     throw new Error("Amount must be greater than 0");
   }
 
   const session = await auth();
+  if (!session?.user) {
+    throw new Error("Unauthorized");
+  }
   const adminName = session?.user?.name || session?.user?.email || "Admin";
   const adminId = session?.user?.id || null;
   const currentRole = (session?.user as any)?.role;
 
   if (currentRole === "SUBADMIN" && adminId) {
+    // Verify all target users belong to this Sub-Admin
+    const ownedCount = await db.user.count({
+      where: {
+        id: { in: userIds },
+        subAdminId: adminId,
+      },
+    });
+    if (ownedCount !== userIds.length) {
+      throw new Error(
+        "Forbidden: You can only add balance to your own assigned players."
+      );
+    }
+
     const totalNeeded = amountDecimal * userIds.length;
     const agentBal = await getSubAgentBalanceSummary(adminId);
     if (agentBal.availableBalance < totalNeeded) {

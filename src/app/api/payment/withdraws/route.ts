@@ -169,16 +169,51 @@ export const PUT = async (req: Request) => {
       );
     }
 
-    const payload: Prisma.WithdrawUpdateInput = {};
-    if (actionType == "approve") {
-      payload.status = "APPROVED";
-      // handle any message notification
-    } else if (actionType == "reject") {
-      payload.status = "REJECTED";
-      // handle any message notification
+    if (actionType !== "approve" && actionType !== "reject") {
+      return NextResponse.json({ error: "Invalid actionType" }, { status: 400 });
     }
 
-    await db.withdraw.update({ where: { id: withdrawId }, data: payload });
+    const updated = await db.$transaction(async (tx) => {
+      const res = await tx.withdraw.updateMany({
+        where: { id: withdrawId, status: "PENDING" },
+        data: { status: actionType === "approve" ? "APPROVED" : "REJECTED" },
+      });
+      if (res.count === 0) return false;
+
+      if (actionType === "reject") {
+        // Refund deducted withdrawal amount back to the player's wallet atomically
+        await tx.wallet.update({
+          where: { userId: withdraw.userId },
+          data: { balance: { increment: withdraw.amount } },
+        });
+      }
+
+      await tx.notification
+        .create({
+          data: {
+            userId: withdraw.userId,
+            title:
+              actionType === "approve"
+                ? "Withdrawal Approved!"
+                : "Withdrawal Rejected & Refunded",
+            description:
+              actionType === "approve"
+                ? `Your withdrawal of ৳${Number(withdraw.amount).toFixed(2)} has been approved and sent.`
+                : `Your withdrawal of ৳${Number(withdraw.amount).toFixed(2)} was rejected and refunded to your wallet.`,
+            icon: "MONEY",
+          },
+        })
+        .catch(() => {});
+
+      return true;
+    });
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "This withdrawal has already been processed" },
+        { status: 400 }
+      );
+    }
 
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {

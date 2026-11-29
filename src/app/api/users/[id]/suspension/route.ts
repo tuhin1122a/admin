@@ -1,3 +1,4 @@
+import { auth } from "@/auth";
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
 import { UserSuspensionInput } from "@/type/user";
@@ -9,7 +10,26 @@ export const PUT = async (
   { params }: { params: Promise<{ id: string }> }
 ) => {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
+    const currentRole = (session.user as any)?.role;
+    const currentAdminId = session.user.id;
+
+    if (currentRole === "SUBADMIN") {
+      const targetUser = await db.user.findUnique({
+        where: { id },
+        select: { subAdminId: true },
+      });
+      if (!targetUser || targetUser.subAdminId !== currentAdminId) {
+        return NextResponse.json(
+          { error: "Forbidden: You can only manage your own assigned players" },
+          { status: 403 }
+        );
+      }
+    }
 
     const { actionType } = (await req.json()) as UserSuspensionInput;
 

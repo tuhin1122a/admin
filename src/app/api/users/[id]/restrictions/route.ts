@@ -13,6 +13,22 @@ export async function PATCH(
     }
 
     const { id } = await params;
+    const currentRole = (session.user as any)?.role;
+    const currentAdminId = session.user.id;
+
+    if (currentRole === "SUBADMIN") {
+      const targetUser = await db.user.findUnique({
+        where: { id },
+        select: { subAdminId: true },
+      });
+      if (!targetUser || targetUser.subAdminId !== currentAdminId) {
+        return NextResponse.json(
+          { error: "Forbidden: You can only manage your own assigned players" },
+          { status: 403 }
+        );
+      }
+    }
+
     const body = await req.json();
 
     const dataToUpdate: Record<string, boolean> = {};

@@ -27,10 +27,9 @@ export async function POST(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Sub-Admin check
+    // Sub-Admin check: strictly require user.subAdminId === currentAdminId
     if (
       currentRole === "SUBADMIN" &&
-      user.subAdminId &&
       user.subAdminId !== currentAdminId
     ) {
       return NextResponse.json(

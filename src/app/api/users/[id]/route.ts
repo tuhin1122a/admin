@@ -1,3 +1,4 @@
+import { auth } from "@/auth";
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
 import { getRecentCallbackLogs, toNumericUserId } from "@/lib/softapi";
@@ -8,6 +9,12 @@ export const GET = async (
   { params }: { params: Promise<{ id: string }> }
 ) => {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const currentRole = (session.user as any)?.role;
+    const currentAdminId = session.user.id;
     const { id } = await params;
 
     const user = await db.user.findUnique({
@@ -17,6 +24,13 @@ export const GET = async (
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    if (currentRole === "SUBADMIN" && user.subAdminId !== currentAdminId) {
+      return NextResponse.json(
+        { error: "Forbidden: You can only view your own assigned players" },
+        { status: 403 }
+      );
     }
 
     if (user.isBanned && user.wallet) {
@@ -447,7 +461,27 @@ export const PUT = async (
   { params }: { params: Promise<{ id: string }> }
 ) => {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { id } = await params;
+    const currentRole = (session.user as any)?.role;
+    const currentAdminId = session.user.id;
+
+    if (currentRole === "SUBADMIN") {
+      const targetUser = await db.user.findUnique({
+        where: { id },
+        select: { subAdminId: true },
+      });
+      if (!targetUser || targetUser.subAdminId !== currentAdminId) {
+        return NextResponse.json(
+          { error: "Forbidden: You can only manage your own assigned players" },
+          { status: 403 }
+        );
+      }
+    }
+
     const { signinBonus } = await req.json();
 
     if (typeof signinBonus !== "boolean") {
