@@ -104,6 +104,12 @@ const getNavItems = (isSubAdmin: boolean) => {
         icon: FaCoins,
       },
       {
+        label: "My Bonus Management",
+        link: "/bonus-missions",
+        isActive: false,
+        icon: FaGift,
+      },
+      {
         label: "Setting",
         isActive: false,
         icon: FaGear,

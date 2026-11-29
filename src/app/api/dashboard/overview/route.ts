@@ -64,6 +64,7 @@ export async function GET(req: NextRequest) {
           availableBalance: agentBalance.availableBalance,
           allocatedCredit: agentBalance.allocatedCredit,
           totalDeductedForDeposits: agentBalance.totalDeductedForDeposits,
+          totalAllPlayerBonuses: agentBalance.totalAllPlayerBonuses,
           totalReturnedFromWithdraws: agentBalance.totalReturnedFromWithdraws,
         };
       }

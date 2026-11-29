@@ -23,6 +23,7 @@ import { DEFAULT_BONUS_MISSION_CONFIG, BonusMissionConfig } from "@/app/api/admi
 
 export default function BonusMissionsAdminPage() {
   const [config, setConfig] = useState<BonusMissionConfig>(DEFAULT_BONUS_MISSION_CONFIG);
+  const [isSubAdmin, setIsSubAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -37,6 +38,7 @@ export default function BonusMissionsAdminPage() {
       const json = await res.json();
       if (json.success && json.config) {
         setConfig(json.config);
+        setIsSubAdmin(Boolean(json.isSubAdmin));
       }
     } catch (err: any) {
       toast.error("Failed to load bonus & mission settings");
@@ -85,10 +87,15 @@ export default function BonusMissionsAdminPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-white md:text-3xl">
-            <FaGift className="text-emerald-400" /> Bonus & Mission Control Engine
+            <FaGift className="text-emerald-400" />{" "}
+            {isSubAdmin
+              ? "My Players' Bonus & Mission Management"
+              : "Bonus & Mission Control Engine"}
           </h1>
           <p className="text-sm text-gray-400">
-            Manage all platform bonuses, free rewards, and mission pages from one place. Enable, disable, or customize reward amounts anytime.
+            {isSubAdmin
+              ? "Control all bonuses, deposit bonus percentages, daily check-in, and mission rewards for YOUR tagged players. Note: Bonuses claimed by your players are deducted from your Agent Credit Balance."
+              : "Manage all platform bonuses, free rewards, and mission pages from one place. Enable, disable, or customize reward amounts anytime."}
           </p>
         </div>
         <Button
@@ -175,6 +182,57 @@ export default function BonusMissionsAdminPage() {
               checked={config.luckyWheelEnabled}
               onCheckedChange={(checked) => updateConfig("luckyWheelEnabled", checked)}
             />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 1.5 Deposit Bonus Percentages (First Deposit & Referral Deposit Bonus) */}
+      <Card className="border-emerald-900/40 bg-gray-900/80 shadow-lg">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg text-emerald-400">
+            <MdOutlineSavings className="text-xl" /> Deposit Bonus Percentages (%)
+          </CardTitle>
+          <CardDescription className="text-gray-400">
+            Configure the First Deposit (Sign-in) Bonus % and Referral Deposit Bonus % given on player deposits. Set to 0 to disable deposit bonuses.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-6 sm:grid-cols-2">
+          <div className="space-y-2 rounded-lg border border-gray-800 bg-gray-950/60 p-4">
+            <Label className="font-semibold text-white">
+              First Deposit (Sign-in) Bonus (%)
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              value={config.signinDepositBonusPercent ?? 5}
+              onChange={(e) =>
+                updateConfig("signinDepositBonusPercent", Number(e.target.value) || 0)
+              }
+              className="border-gray-700 bg-gray-900 text-white font-mono"
+            />
+            <p className="text-xs text-gray-400">
+              Extra percentage added to a player&apos;s first approved deposit (or when overridden)
+            </p>
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-gray-800 bg-gray-950/60 p-4">
+            <Label className="font-semibold text-white">
+              Referral Deposit Bonus (%)
+            </Label>
+            <Input
+              type="number"
+              min={0}
+              max={100}
+              value={config.referralDepositBonusPercent ?? 5}
+              onChange={(e) =>
+                updateConfig("referralDepositBonusPercent", Number(e.target.value) || 0)
+              }
+              className="border-gray-700 bg-gray-900 text-white font-mono"
+            />
+            <p className="text-xs text-gray-400">
+              Extra percentage added when a player selects Referral Deposit Bonus
+            </p>
           </div>
         </CardContent>
       </Card>

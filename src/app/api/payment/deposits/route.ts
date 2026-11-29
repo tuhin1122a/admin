@@ -177,15 +177,17 @@ export const PUT = async (req: Request) => {
 
     if (actionType == "approve") {
       // If player belongs to a Sub-Agent, verify Sub-Agent has enough available credit balance
-      // Note: Only base deposit amount is deducted from Sub-Agent balance (deposit bonus is NOT deducted!)
+      // Note: Both base deposit amount AND deposit bonus are deducted from Sub-Agent balance!
       const assignedAgentId = deposit.user?.subAdminId;
       if (assignedAgentId) {
         const agentBalance = await getSubAgentBalanceSummary(assignedAgentId);
-        const baseDepositAmt = Number(deposit.amount ?? 0);
-        if (agentBalance.availableBalance < baseDepositAmt) {
+        const totalRequiredAmt = Number(
+          (Number(deposit.amount ?? 0) + Number(deposit.bonus ?? 0)).toFixed(2)
+        );
+        if (agentBalance.availableBalance < totalRequiredAmt) {
           return NextResponse.json(
             {
-              error: `Insufficient Sub-Agent Balance! Available balance is ৳${agentBalance.availableBalance.toLocaleString()}, but this deposit requires ৳${baseDepositAmt.toLocaleString()}. Please buy/top up balance from Super Admin first.`,
+              error: `Insufficient Sub-Agent Balance! Available balance is ৳${agentBalance.availableBalance.toLocaleString()}, but this deposit + bonus requires ৳${totalRequiredAmt.toLocaleString()}. Please buy/top up balance from Super Admin first.`,
             },
             { status: 400 }
           );

@@ -44,6 +44,7 @@ export type SubAdminDashboardInfo = {
   availableBalance?: number;
   allocatedCredit?: number;
   totalDeductedForDeposits?: number;
+  totalAllPlayerBonuses?: number;
   totalReturnedFromWithdraws?: number;
 };
 

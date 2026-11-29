@@ -133,6 +133,7 @@ export async function GET(req: NextRequest) {
         netProfit: totalDep - totalWd,
         availableBalance: bal?.availableBalance ?? 0,
         allocatedCredit: bal?.allocatedCredit ?? 0,
+        totalAllPlayerBonuses: bal?.totalAllPlayerBonuses ?? 0,
         createdAt: sub.createdAt,
       };
     });

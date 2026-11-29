@@ -63,7 +63,7 @@ export default function SubAdminHeader({ info }: SubAdminHeaderProps) {
               </Badge>
             </div>
             <p className="text-[11px] sm:text-xs text-gray-400 mt-1 line-clamp-2">
-              Approved player deposits deduct from your agent balance (bonuses are free), and approved player withdrawals add back to your balance.
+              Approved player deposits and all player bonuses deduct from your agent balance, and approved player withdrawals add back to your balance.
             </p>
           </div>
         </div>
@@ -76,6 +76,15 @@ export default function SubAdminHeader({ info }: SubAdminHeaderProps) {
               className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs cursor-pointer h-8"
             >
               <i className="fa-solid fa-coins mr-1.5"></i> + Buy Balance
+            </Button>
+          </Link>
+          <Link href="/bonus-missions" className="w-full sm:w-auto">
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full border-purple-500/40 text-purple-300 hover:bg-purple-500/10 text-xs cursor-pointer h-8"
+            >
+              <i className="fa-solid fa-gift mr-1.5"></i> My Bonuses
             </Button>
           </Link>
           <Link href="/add-banking" className="w-full sm:w-auto">

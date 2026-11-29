@@ -131,7 +131,8 @@ export async function saveMasterAgentPaymentConfig(params: {
 /**
  * Computes exact Sub-Agent Credit Balance:
  * Available Balance = Allocated Credit (Bought/Given from Super Admin)
- *                   - Total Player Base Deposits Approved (excluding deposit bonus & all other bonuses!)
+ *                   - Total Player Base Deposits Approved
+ *                   - Total Player Bonuses Claimed (Deposit Bonus + Daily Check-in + Referral + Mission + Lucky Wheel + App Download)
  *                   - Manual Balance Added by this Sub-Agent
  *                   + Total Player Withdrawals Approved
  */
@@ -139,7 +140,14 @@ export async function getSubAgentBalanceSummary(subAdminId: string) {
   const creditKey = `${KEY_AGENT_CREDIT_PREFIX}${subAdminId}`;
   const ledgerKey = `${KEY_AGENT_LEDGER_PREFIX}${subAdminId}`;
 
-  const [cfgRows, depositAgg, withdrawAgg, manualAddNotifs] = await Promise.all([
+  const [
+    cfgRows,
+    depositAgg,
+    withdrawAgg,
+    manualAndBonusNotifs,
+    claimedInviteRewards,
+    wheelSpinAgg,
+  ] = await Promise.all([
     db.siteConfig
       .findMany({
         where: { key: { in: [creditKey, ledgerKey] } },
@@ -152,7 +160,7 @@ export async function getSubAgentBalanceSummary(subAdminId: string) {
           user: { subAdminId },
         },
         _sum: {
-          amount: true, // Strictly base deposit amount ONLY (deposit.bonus is NOT subtracted!)
+          amount: true,
           bonus: true,
         },
       })
@@ -169,14 +177,42 @@ export async function getSubAgentBalanceSummary(subAdminId: string) {
     db.notification
       .findMany({
         where: {
-          title: "Balance Added",
           user: { subAdminId },
+          OR: [
+            { title: "Balance Added" },
+            { title: { startsWith: "Daily Check-in" } },
+            { title: { startsWith: "Mission Reward" } },
+            { title: { contains: "App Download" } },
+            { title: "Referral Bonus Transfer" },
+            { icon: "BONUS" },
+          ],
         },
         select: {
+          title: true,
+          description: true,
           metadata: true,
         },
       })
       .catch(() => []),
+    db.claimedInvitationReward
+      .findMany({
+        where: {
+          invitationBonus: { user: { subAdminId } },
+        },
+        select: {
+          reward: { select: { prize: true } },
+        },
+      })
+      .catch(() => []),
+    db.luckyWheelSpin
+      .aggregate({
+        where: {
+          prizeValue: { gt: 0 },
+          user: { subAdminId },
+        },
+        _sum: { prizeValue: true },
+      })
+      .catch(() => ({ _sum: { prizeValue: 0 } })),
   ]);
 
   const map = new Map<string, string>();
@@ -194,28 +230,86 @@ export async function getSubAgentBalanceSummary(subAdminId: string) {
   }
 
   let manualAddedByAgent = 0;
-  for (const n of manualAddNotifs) {
-    const meta = n.metadata as any;
-    if (meta && meta.adminId === subAdminId) {
-      manualAddedByAgent += Number(meta.amount ?? 0);
+  let dailyCheckinBonus = 0;
+  let missionBonus = 0;
+  let appDownloadBonus = 0;
+  let referralCommissionBonus = 0;
+
+  for (const n of manualAndBonusNotifs) {
+    const meta = (n.metadata as any) || {};
+    const mType = String(meta.type || "");
+
+    if (n.title === "Balance Added" || mType === "balance_added") {
+      if (meta.adminId === subAdminId) {
+        manualAddedByAgent += Number(meta.amount ?? 0);
+      }
+      continue;
+    }
+
+    let amt = Number(meta.prize ?? meta.rewardAmount ?? meta.amount ?? 0);
+    if (!amt || isNaN(amt)) {
+      const match = (n.description || "").match(/৳\s*([0-9]+(\.[0-9]+)?)/);
+      if (match) amt = parseFloat(match[1]);
+    }
+    if (amt <= 0) continue;
+
+    if (
+      mType === "REFERRAL_COMMISSION_CLAIM" ||
+      n.title === "Referral Bonus Transfer"
+    ) {
+      referralCommissionBonus += amt;
+    } else if (
+      mType === "MISSION_CLAIM" ||
+      n.title?.startsWith("Mission Reward")
+    ) {
+      missionBonus += amt;
+    } else if (
+      mType === "APP_DOWNLOAD_BONUS" ||
+      n.title?.includes("App Download")
+    ) {
+      appDownloadBonus += amt;
+    } else if (
+      mType === "SIGNIN_CLAIM" ||
+      n.title?.startsWith("Daily Check-in")
+    ) {
+      dailyCheckinBonus += amt;
     }
   }
+
+  const referralMilestoneBonus = claimedInviteRewards.reduce(
+    (sum, r) => sum + Number(r.reward?.prize ?? 0),
+    0
+  );
+  const luckyWheelBonus = Number(wheelSpinAgg._sum.prizeValue ?? 0);
 
   const totalPlayerBaseDeposits = Number(depositAgg._sum.amount ?? 0);
   const totalPlayerDepositBonuses = Number(depositAgg._sum.bonus ?? 0);
   const totalPlayerWithdrawals = Number(withdrawAgg._sum.amount ?? 0);
+
+  const totalAllPlayerBonuses = Number(
+    (
+      totalPlayerDepositBonuses +
+      dailyCheckinBonus +
+      missionBonus +
+      appDownloadBonus +
+      referralCommissionBonus +
+      referralMilestoneBonus +
+      luckyWheelBonus
+    ).toFixed(2)
+  );
 
   const totalDeductedForDeposits = Number(
     (totalPlayerBaseDeposits + manualAddedByAgent).toFixed(2)
   );
   const totalReturnedFromWithdraws = Number(totalPlayerWithdrawals.toFixed(2));
 
-  // Core Formula requested by user:
-  // Available Balance = Allocated Credit - Player Deposits + Player Withdrawals (Bonuses never deducted!)
+  // Core Formula:
+  // Available Balance = Allocated Credit - Player Deposits - All Player Bonuses + Player Withdrawals
   const availableBalance = Number(
     (
       allocatedCredit -
-      totalDeductedForDeposits +
+      totalDeductedForDeposits -
+      totalAllPlayerBonuses +
       totalReturnedFromWithdraws
     ).toFixed(2)
   );
@@ -225,6 +319,17 @@ export async function getSubAgentBalanceSummary(subAdminId: string) {
     allocatedCredit: Number(allocatedCredit.toFixed(2)),
     totalPlayerBaseDeposits: Number(totalPlayerBaseDeposits.toFixed(2)),
     totalPlayerDepositBonuses: Number(totalPlayerDepositBonuses.toFixed(2)),
+    totalAllPlayerBonuses,
+    bonusBreakdown: {
+      depositBonus: Number(totalPlayerDepositBonuses.toFixed(2)),
+      dailyCheckinBonus: Number(dailyCheckinBonus.toFixed(2)),
+      referralBonus: Number(
+        (referralCommissionBonus + referralMilestoneBonus).toFixed(2)
+      ),
+      missionBonus: Number(missionBonus.toFixed(2)),
+      luckyWheelBonus: Number(luckyWheelBonus.toFixed(2)),
+      appDownloadBonus: Number(appDownloadBonus.toFixed(2)),
+    },
     manualAddedByAgent: Number(manualAddedByAgent.toFixed(2)),
     totalDeductedForDeposits,
     totalReturnedFromWithdraws,
@@ -242,7 +347,10 @@ export async function adjustSubAgentCredit(params: {
   createdBy: string;
 }) {
   const summary = await getSubAgentBalanceSummary(params.subAdminId);
-  const delta = params.type === "DEDUCT" ? -Math.abs(params.amount) : Math.abs(params.amount);
+  const delta =
+    params.type === "DEDUCT"
+      ? -Math.abs(params.amount)
+      : Math.abs(params.amount);
   const nextAllocated = Number((summary.allocatedCredit + delta).toFixed(2));
 
   const newEntry: AgentCreditAdjustment = {
@@ -250,7 +358,9 @@ export async function adjustSubAgentCredit(params: {
     subAdminId: params.subAdminId,
     type: params.type,
     amount: Number(Math.abs(params.amount).toFixed(2)),
-    ...(params.paidCashAmount ? { paidCashAmount: Number(params.paidCashAmount) } : {}),
+    ...(params.paidCashAmount
+      ? { paidCashAmount: Number(params.paidCashAmount) }
+      : {}),
     note: params.note,
     createdBy: params.createdBy,
     createdAt: new Date().toISOString(),

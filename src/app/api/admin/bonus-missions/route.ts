@@ -35,6 +35,9 @@ export interface BonusMissionConfig {
   dailyCheckinDay5: number;
   dailyCheckinDay6: number;
   dailyCheckinDay7: number;
+
+  signinDepositBonusPercent: number;
+  referralDepositBonusPercent: number;
 }
 
 export const DEFAULT_BONUS_MISSION_CONFIG: BonusMissionConfig = {
@@ -63,34 +66,65 @@ export const DEFAULT_BONUS_MISSION_CONFIG: BonusMissionConfig = {
   achieveInvite5Enabled: true,
 
   dailyCheckinEnabled: true,
-  dailyCheckinDay1: 2,
-  dailyCheckinDay2: 3,
-  dailyCheckinDay3: 5,
-  dailyCheckinDay4: 5,
-  dailyCheckinDay5: 8,
+  dailyCheckinDay1: 10,
+  dailyCheckinDay2: 10,
+  dailyCheckinDay3: 10,
+  dailyCheckinDay4: 10,
+  dailyCheckinDay5: 10,
   dailyCheckinDay6: 10,
-  dailyCheckinDay7: 20,
+  dailyCheckinDay7: 50,
+
+  signinDepositBonusPercent: 5,
+  referralDepositBonusPercent: 5,
 };
 
 const SITE_CONFIG_KEY = "BONUS_MISSION_ENGINE_CONFIG";
 
+function getConfigKeyForSession(role?: string, adminId?: string | null): string {
+  if (role === "SUBADMIN" && adminId) {
+    return `${SITE_CONFIG_KEY}_SUBADMIN_${adminId}`;
+  }
+  return SITE_CONFIG_KEY;
+}
+
 export async function GET() {
   try {
-    const entry = await db.siteConfig.findUnique({
-      where: { key: SITE_CONFIG_KEY },
-    });
+    const session = await auth();
+    const currentRole = (session?.user as any)?.role;
+    const currentId = session?.user?.id;
+    const targetKey = getConfigKeyForSession(currentRole, currentId);
 
-    let config = { ...DEFAULT_BONUS_MISSION_CONFIG };
-    if (entry?.value) {
+    const [globalEntry, agentEntry, bonusRow] = await Promise.all([
+      db.siteConfig.findUnique({ where: { key: SITE_CONFIG_KEY } }),
+      targetKey !== SITE_CONFIG_KEY
+        ? db.siteConfig.findUnique({ where: { key: targetKey } })
+        : Promise.resolve(null),
+      db.bonus.findFirst().catch(() => null),
+    ]);
+
+    let config: BonusMissionConfig = {
+      ...DEFAULT_BONUS_MISSION_CONFIG,
+      signinDepositBonusPercent: Number(bonusRow?.signinBonus ?? 5),
+      referralDepositBonusPercent: Number(bonusRow?.referralBonus ?? 5),
+    };
+
+    if (globalEntry?.value) {
       try {
-        const parsed = JSON.parse(entry.value);
-        config = { ...config, ...parsed };
-      } catch (e) {
-        console.error("Failed to parse bonus mission config:", e);
-      }
+        config = { ...config, ...JSON.parse(globalEntry.value) };
+      } catch {}
     }
 
-    return NextResponse.json({ success: true, config });
+    if (agentEntry?.value) {
+      try {
+        config = { ...config, ...JSON.parse(agentEntry.value) };
+      } catch {}
+    }
+
+    return NextResponse.json({
+      success: true,
+      isSubAdmin: currentRole === "SUBADMIN",
+      config,
+    });
   } catch (error: any) {
     console.error("GET /api/admin/bonus-missions error:", error);
     return NextResponse.json(
@@ -107,6 +141,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const currentRole = (session.user as any)?.role;
+    const currentId = session.user.id;
+    const targetKey = getConfigKeyForSession(currentRole, currentId);
+
     const body = await req.json();
     const configToSave: BonusMissionConfig = {
       ...DEFAULT_BONUS_MISSION_CONFIG,
@@ -114,9 +152,9 @@ export async function POST(req: NextRequest) {
     };
 
     await db.siteConfig.upsert({
-      where: { key: SITE_CONFIG_KEY },
+      where: { key: targetKey },
       create: {
-        key: SITE_CONFIG_KEY,
+        key: targetKey,
         value: JSON.stringify(configToSave),
       },
       update: {
@@ -124,9 +162,32 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // If Super Admin, also sync global Bonus table percentages
+    if (currentRole !== "SUBADMIN") {
+      const existingBonus = await db.bonus.findFirst().catch(() => null);
+      if (existingBonus) {
+        await db.bonus
+          .update({
+            where: { id: existingBonus.id },
+            data: {
+              signinBonus: Math.round(
+                Number(configToSave.signinDepositBonusPercent ?? 5)
+              ),
+              referralBonus: Math.round(
+                Number(configToSave.referralDepositBonusPercent ?? 5)
+              ),
+            },
+          })
+          .catch(() => {});
+      }
+    }
+
     return NextResponse.json({
       success: true,
-      message: "Bonus & Mission Engine settings updated successfully",
+      message:
+        currentRole === "SUBADMIN"
+          ? "Your Players' Bonus & Mission settings updated successfully!"
+          : "Bonus & Mission Engine settings updated successfully",
       config: configToSave,
     });
   } catch (error: any) {
