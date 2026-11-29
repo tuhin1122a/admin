@@ -94,6 +94,12 @@ export default auth((req) => {
   // Protect Super-Admin-only features from sub-admins
   const superAdminOnlyPaths = [
     "/casino-api",
+    "/9xbaji-ggr",
+    "/api/9xbaji-ggr",
+    "/softapi-logs",
+    "/api/softapi/overview",
+    "/api/softapi/topups",
+    "/api/softapi/logs",
     "/games-management",
     "/api/games-management",
     "/banners",

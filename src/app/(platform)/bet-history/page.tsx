@@ -179,7 +179,7 @@ export default function AdminBetHistoryPage() {
         <Card className="bg-gray-900/90 border-gray-800">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-gray-400 uppercase">
-              House Net Profit (GGR)
+              Net Bet Difference (Bets − Wins)
             </CardTitle>
           </CardHeader>
           <CardContent>

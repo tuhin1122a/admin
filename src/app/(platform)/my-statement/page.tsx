@@ -93,6 +93,7 @@ interface StatementSummary {
   manualTakenCount?: number;
   withdrawTakenCount?: number;
   netDifference: number;
+  isSubAdmin?: boolean;
   ggrBalance?: number | null;
   bonusBreakdown?: {
     depositBonus: number;
@@ -318,15 +319,22 @@ export default function MyStatementPage() {
             </CardContent>
           </Card>
 
-          {/* Card 4: GGR Balance */}
+          {/* Card 4: Net Difference for Sub-Admin, or GGR Balance for Super Admin */}
           <Card className="bg-gray-900/90 border-amber-500/30 shadow-md">
             <CardHeader className="p-3 sm:p-4 pb-1 sm:pb-2">
               <CardDescription className="text-[11px] sm:text-xs text-amber-300 font-semibold flex items-center justify-between gap-1">
-                <span className="truncate">GGR Balance</span>
+                <span className="truncate">
+                  {summary.isSubAdmin ? "Net Balance Used" : "GGR Balance"}
+                </span>
                 <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
               </CardDescription>
               <CardTitle className="text-base sm:text-xl md:text-2xl font-extrabold text-amber-400 font-mono truncate">
-                {summary.ggrBalance !== null && summary.ggrBalance !== undefined
+                {summary.isSubAdmin
+                  ? `৳ ${summary.netDifference.toLocaleString("en-IN", {
+                      minimumFractionDigits: 2,
+                    })}`
+                  : summary.ggrBalance !== null &&
+                    summary.ggrBalance !== undefined
                   ? `৳ ${summary.ggrBalance.toLocaleString("en-IN", {
                       minimumFractionDigits: 2,
                     })}`
@@ -335,7 +343,9 @@ export default function MyStatementPage() {
             </CardHeader>
             <CardContent className="p-3 sm:p-4 pt-0">
               <p className="text-[10px] sm:text-xs text-gray-400 truncate">
-                Live Casino GGR Wallet
+                {summary.isSubAdmin
+                  ? "Total Given − Total Withdraws"
+                  : "Live Casino GGR Wallet"}
               </p>
             </CardContent>
           </Card>

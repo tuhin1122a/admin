@@ -120,8 +120,9 @@ export async function GET(req: NextRequest) {
           }
         : undefined;
 
+    const isSubAdmin = currentRole === "SUBADMIN";
     const userScopeWhere: any =
-      currentRole === "SUBADMIN" && currentAdminId
+      isSubAdmin && currentAdminId
         ? { subAdminId: currentAdminId }
         : {};
 
@@ -248,7 +249,7 @@ export async function GET(req: NextRequest) {
           take: 1000,
         })
         .catch(() => []),
-      fetchLiveGgrBalance(),
+      isSubAdmin ? Promise.resolve(null) : fetchLiveGgrBalance(),
     ]);
 
     const paymentWallets = await db.paymentWallet.findMany();
@@ -647,7 +648,8 @@ export async function GET(req: NextRequest) {
         manualTakenCount,
         withdrawTakenCount,
         netDifference: Number((totalGiven - totalTaken).toFixed(2)),
-        ggrBalance: liveGgrBalance !== null ? Number(liveGgrBalance.toFixed(2)) : null,
+        isSubAdmin,
+        ggrBalance: !isSubAdmin && liveGgrBalance !== null ? Number(liveGgrBalance.toFixed(2)) : null,
         bonusBreakdown: {
           depositBonus: Number(bonusBreakdown.depositBonus.toFixed(2)),
           dailyCheckinBonus: Number(bonusBreakdown.dailyCheckinBonus.toFixed(2)),
