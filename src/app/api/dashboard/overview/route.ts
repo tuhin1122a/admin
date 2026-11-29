@@ -1,6 +1,7 @@
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
+import { getSubAgentBalanceSummary } from "@/lib/subAgentWallet";
 import {
   endOfYear,
   startOfYear,
@@ -40,12 +41,15 @@ export async function GET(req: NextRequest) {
     let subAdminInfo = null;
 
     if (isSubAdmin && currentAdminId) {
-      const adminRecord = await db.admin.findUnique({
-        where: { id: currentAdminId },
-      });
-      const bankingCount = await db.depositWallet.count({
-        where: { subAdminId: currentAdminId },
-      });
+      const [adminRecord, bankingCount, agentBalance] = await Promise.all([
+        db.admin.findUnique({
+          where: { id: currentAdminId },
+        }),
+        db.depositWallet.count({
+          where: { subAdminId: currentAdminId },
+        }),
+        getSubAgentBalanceSummary(currentAdminId),
+      ]);
       if (adminRecord) {
         const code =
           adminRecord.agentCode || `AGT${adminRecord.id.slice(-4).toUpperCase()}`;
@@ -55,8 +59,12 @@ export async function GET(req: NextRequest) {
           commissionRate: Number(adminRecord.commissionRate ?? 0),
           phone: adminRecord.phone || "",
           referralLink: `${siteUrl.replace(/\/+$/, "")}/register?agent=${code}`,
-          commissionEarned: 0,
+          commissionEarned: agentBalance.availableBalance,
           myBankingCount: bankingCount,
+          availableBalance: agentBalance.availableBalance,
+          allocatedCredit: agentBalance.allocatedCredit,
+          totalDeductedForDeposits: agentBalance.totalDeductedForDeposits,
+          totalReturnedFromWithdraws: agentBalance.totalReturnedFromWithdraws,
         };
       }
     }
@@ -206,11 +214,9 @@ export async function GET(req: NextRequest) {
       allTime: totalRevenue.allTime - payoutsIssued.allTime,
     };
 
-    if (subAdminInfo) {
-      const netAll = netAdminBalance.allTime;
-      const commRate = subAdminInfo.commissionRate || 0;
-      subAdminInfo.commissionEarned =
-        Math.round(Math.max(0, netAll * (commRate / 100)) * 100) / 100;
+    // Sub-Admin uses prepaid credit balance instead of commission percentage
+    if (subAdminInfo && subAdminInfo.availableBalance !== undefined) {
+      subAdminInfo.commissionEarned = subAdminInfo.availableBalance;
     }
 
     // Recent transactions (latest 7)

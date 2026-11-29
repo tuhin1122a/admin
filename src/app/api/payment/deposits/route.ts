@@ -1,6 +1,7 @@
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
+import { getSubAgentBalanceSummary } from "@/lib/subAgentWallet";
 import { DepositApprovalInput } from "@/type/payment";
 import { DepositStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -175,6 +176,22 @@ export const PUT = async (req: Request) => {
     }
 
     if (actionType == "approve") {
+      // If player belongs to a Sub-Agent, verify Sub-Agent has enough available credit balance
+      // Note: Only base deposit amount is deducted from Sub-Agent balance (deposit bonus is NOT deducted!)
+      const assignedAgentId = deposit.user?.subAdminId;
+      if (assignedAgentId) {
+        const agentBalance = await getSubAgentBalanceSummary(assignedAgentId);
+        const baseDepositAmt = Number(deposit.amount ?? 0);
+        if (agentBalance.availableBalance < baseDepositAmt) {
+          return NextResponse.json(
+            {
+              error: `Insufficient Sub-Agent Balance! Available balance is ৳${agentBalance.availableBalance.toLocaleString()}, but this deposit requires ৳${baseDepositAmt.toLocaleString()}. Please buy/top up balance from Super Admin first.`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+
       const cleanTrx = deposit.trxID ? deposit.trxID.trim() : "";
       if (cleanTrx) {
         // Enforce strict uniqueness: TrxID cannot be approved more than once across all deposits

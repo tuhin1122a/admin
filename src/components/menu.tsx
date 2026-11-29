@@ -98,10 +98,10 @@ const getNavItems = (isSubAdmin: boolean) => {
         icon: IoGameController,
       },
       {
-        label: "Referral & Profile",
+        label: "Buy Agent Balance",
         link: "/sub-admins",
         isActive: false,
-        icon: BiWorld,
+        icon: FaCoins,
       },
       {
         label: "Setting",

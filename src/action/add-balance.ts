@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { getSubAgentBalanceSummary } from "@/lib/subAgentWallet";
 import { addBalanceSchema } from "@/schema";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -37,6 +38,17 @@ export async function addBalanceToUsers(
   const session = await auth();
   const adminName = session?.user?.name || session?.user?.email || "Admin";
   const adminId = session?.user?.id || null;
+  const currentRole = (session?.user as any)?.role;
+
+  if (currentRole === "SUBADMIN" && adminId) {
+    const totalNeeded = amountDecimal * userIds.length;
+    const agentBal = await getSubAgentBalanceSummary(adminId);
+    if (agentBal.availableBalance < totalNeeded) {
+      throw new Error(
+        `Insufficient Agent Balance! Your available balance is ৳${agentBal.availableBalance.toLocaleString()}, but ৳${totalNeeded.toLocaleString()} is required.`
+      );
+    }
+  }
 
   // Start a transaction
   const result = await db.$transaction(async (tx) => {

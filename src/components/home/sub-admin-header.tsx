@@ -38,16 +38,23 @@ export default function SubAdminHeader({ info }: SubAdminHeaderProps) {
               </Badge>
               <Badge
                 variant="outline"
-                className="border-amber-500/40 text-amber-300 bg-amber-500/10 text-[11px] sm:text-xs"
+                className={
+                  (info.availableBalance ?? 0) > 0
+                    ? "border-emerald-500/40 text-emerald-300 bg-emerald-500/15 text-[11px] sm:text-xs font-mono font-bold"
+                    : "border-rose-500/40 text-rose-300 bg-rose-500/15 text-[11px] sm:text-xs font-mono font-bold"
+                }
               >
-                {info.commissionRate}% Commission
+                My Balance: ৳{" "}
+                {Number(info.availableBalance ?? 0).toLocaleString("en-IN", {
+                  minimumFractionDigits: 2,
+                })}
               </Badge>
               <Badge
                 variant="outline"
                 className={
                   info.myBankingCount > 0
-                    ? "border-emerald-500/40 text-emerald-300 bg-emerald-500/10 text-[11px] sm:text-xs"
-                    : "border-rose-500/40 text-rose-300 bg-rose-500/10 text-[11px] sm:text-xs"
+                    ? "border-sky-500/40 text-sky-300 bg-sky-500/10 text-[11px] sm:text-xs"
+                    : "border-amber-500/40 text-amber-300 bg-amber-500/10 text-[11px] sm:text-xs"
                 }
               >
                 {info.myBankingCount > 0
@@ -56,13 +63,21 @@ export default function SubAdminHeader({ info }: SubAdminHeaderProps) {
               </Badge>
             </div>
             <p className="text-[11px] sm:text-xs text-gray-400 mt-1 line-clamp-2">
-              Share your referral link to onboard players. All deposits and withdrawals made by your players will be credited to your agency.
+              Approved player deposits deduct from your agent balance (bonuses are free), and approved player withdrawals add back to your balance.
             </p>
           </div>
         </div>
 
         {/* Right: Quick actions - 2x2 grid on mobile, flex on desktop */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+          <Link href="/sub-admins" className="w-full sm:w-auto">
+            <Button
+              size="sm"
+              className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs cursor-pointer h-8"
+            >
+              <i className="fa-solid fa-coins mr-1.5"></i> + Buy Balance
+            </Button>
+          </Link>
           <Link href="/add-banking" className="w-full sm:w-auto">
             <Button
               size="sm"

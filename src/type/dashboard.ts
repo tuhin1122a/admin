@@ -41,6 +41,10 @@ export type SubAdminDashboardInfo = {
   referralLink: string;
   commissionEarned: number;
   myBankingCount: number;
+  availableBalance?: number;
+  allocatedCredit?: number;
+  totalDeductedForDeposits?: number;
+  totalReturnedFromWithdraws?: number;
 };
 
 export type DashboardOverviewResponse = {

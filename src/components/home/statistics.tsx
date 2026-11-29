@@ -36,25 +36,27 @@ const Statistics = ({
       {isAgent && subAdminInfo && (
         <StatisticsCard
           data={{
-            allTime: subAdminInfo.commissionEarned,
-            last30Days:
-              Math.round(
-                Math.max(
-                  0,
-                  (netAdminBalance?.last30Days || 0) * (commRate / 100)
-                ) * 100
-              ) / 100,
-            last7Days:
-              Math.round(
-                Math.max(
-                  0,
-                  (netAdminBalance?.last7Days || 0) * (commRate / 100)
-                ) * 100
-              ) / 100,
+            allTime: subAdminInfo.availableBalance ?? subAdminInfo.commissionEarned ?? 0,
+            last30Days: subAdminInfo.availableBalance ?? subAdminInfo.commissionEarned ?? 0,
+            last7Days: subAdminInfo.availableBalance ?? subAdminInfo.commissionEarned ?? 0,
+            bgColor: "bg-emerald-500/15",
+            textColor: "text-emerald-400",
+            icon: "fa-solid fa-coins",
+            label: "My Agent Credit Balance (৳)",
+          }}
+        />
+      )}
+
+      {isAgent && subAdminInfo && (
+        <StatisticsCard
+          data={{
+            allTime: subAdminInfo.allocatedCredit ?? 0,
+            last30Days: subAdminInfo.allocatedCredit ?? 0,
+            last7Days: subAdminInfo.allocatedCredit ?? 0,
             bgColor: "bg-amber-500/10",
             textColor: "text-amber-400",
-            icon: "fa-solid fa-trophy",
-            label: `My Commission Earned (${commRate}%)`,
+            icon: "fa-solid fa-building-columns",
+            label: "Total Credit Bought from Admin",
           }}
         />
       )}

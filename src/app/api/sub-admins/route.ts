@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
+import {
+  adjustSubAgentCredit,
+  getSubAgentBalanceSummary,
+} from "@/lib/subAgentWallet";
 import bcrypt from "bcryptjs";
 
 export async function GET(req: NextRequest) {
@@ -100,10 +104,18 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const balanceSummaries = await Promise.all(
+      subAdmins.map((sub) => getSubAgentBalanceSummary(sub.id))
+    );
+    const balanceMap = new Map(
+      balanceSummaries.map((b) => [b.subAdminId, b])
+    );
+
     const formatted = subAdmins.map((sub) => {
       const code = sub.agentCode || `AGT${sub.id.slice(-4).toUpperCase()}`;
       const totalDep = agentDeposits.get(sub.id) ?? 0;
       const totalWd = agentWithdraws.get(sub.id) ?? 0;
+      const bal = balanceMap.get(sub.id);
       return {
         id: sub.id,
         name: sub.name,
@@ -119,6 +131,8 @@ export async function GET(req: NextRequest) {
         totalDeposits: totalDep,
         totalWithdraws: totalWd,
         netProfit: totalDep - totalWd,
+        availableBalance: bal?.availableBalance ?? 0,
+        allocatedCredit: bal?.allocatedCredit ?? 0,
         createdAt: sub.createdAt,
       };
     });
@@ -148,7 +162,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, email, password, agentCode, phone, commissionRate = 0 } = body;
+    const {
+      name,
+      email,
+      password,
+      agentCode,
+      phone,
+      commissionRate = 0,
+      initialCredit = 0,
+    } = body;
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -195,6 +217,20 @@ export async function POST(req: NextRequest) {
         isActive: true,
       },
     });
+
+    const startCredit = Number(initialCredit) || 0;
+    if (startCredit > 0) {
+      await adjustSubAgentCredit({
+        subAdminId: newSubAdmin.id,
+        type: "ADD",
+        amount: startCredit,
+        note: `Initial credit balance assigned upon agent creation`,
+        createdBy:
+          (session?.user as any)?.email ||
+          (session?.user as any)?.name ||
+          "Super Admin",
+      });
+    }
 
     return NextResponse.json({
       success: true,
