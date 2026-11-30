@@ -23,9 +23,9 @@ export default function SoftApiStatusBanner() {
   );
 
   return (
-    <div className="mb-4 sm:mb-6 rounded-xl border border-amber-500/20 bg-gradient-to-r from-gray-900 via-slate-900 to-amber-950/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 shadow-md">
-      <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
-        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg sm:text-xl font-bold shrink-0">
+    <div className="rounded-[3px] border border-[#1e293b] border-l-4 border-l-amber-500 bg-[#0c1220] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex items-start gap-3 min-w-0">
+        <div className="w-9 h-9 rounded-[3px] bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-base font-bold shrink-0">
           ♠
         </div>
         <div className="min-w-0 flex-1">

@@ -228,6 +228,218 @@ export async function GET(req: NextRequest) {
       include: { user: true },
     });
 
+    // ── LIVE PULSE, CASINO BETTING METRICS, TOP GAMES & LIVE TICKERS ──
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const fifteenMinsAgo = new Date(now.getTime() - 15 * 60 * 1000);
+    const baseBetWhere: any = isSubAdmin
+      ? { user: { subAdminId: currentAdminId } }
+      : {};
+
+    const [
+      todayDepAgg,
+      todayWdAgg,
+      pendingDepAgg,
+      pendingWdAgg,
+      allBetAgg,
+      todayBetAgg,
+      recentBetRows,
+      recentDepRows,
+      recentWdRows,
+      topGameGroups,
+      livePlayersGroup,
+    ] = await Promise.all([
+      db.deposit
+        .aggregate({
+          where: {
+            ...baseDepositWhere,
+            status: "APPROVED",
+            createdAt: { gte: todayStart },
+          },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+      db.withdraw
+        .aggregate({
+          where: {
+            ...baseWithdrawWhere,
+            status: "APPROVED",
+            createdAt: { gte: todayStart },
+          },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+      db.deposit
+        .aggregate({
+          where: {
+            ...baseDepositWhere,
+            status: "PENDING",
+            trxID: { not: null },
+          },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+      db.withdraw
+        .aggregate({
+          where: {
+            ...baseWithdrawWhere,
+            status: "PENDING",
+          },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: 0 }, _count: { id: 0 } })),
+      db.betHistory
+        .aggregate({
+          where: baseBetWhere,
+          _sum: { betAmount: true, winAmount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({
+          _sum: { betAmount: 0, winAmount: 0 },
+          _count: { id: 0 },
+        })),
+      db.betHistory
+        .aggregate({
+          where: { ...baseBetWhere, createdAt: { gte: todayStart } },
+          _sum: { betAmount: true, winAmount: true },
+        })
+        .catch(() => ({ _sum: { betAmount: 0, winAmount: 0 } })),
+      db.betHistory
+        .findMany({
+          where: baseBetWhere,
+          orderBy: { createdAt: "desc" },
+          take: 10,
+          include: {
+            user: { select: { id: true, phone: true, playerId: true } },
+          },
+        })
+        .catch(() => []),
+      db.deposit
+        .findMany({
+          where: { ...baseDepositWhere, trxID: { not: null } },
+          orderBy: { createdAt: "desc" },
+          take: 6,
+          include: {
+            user: { select: { id: true, phone: true, playerId: true } },
+          },
+        })
+        .catch(() => []),
+      db.withdraw
+        .findMany({
+          where: baseWithdrawWhere,
+          orderBy: { createdAt: "desc" },
+          take: 6,
+          include: {
+            user: { select: { id: true, phone: true, playerId: true } },
+            card: true,
+          },
+        })
+        .catch(() => []),
+      db.betHistory
+        .groupBy({
+          by: ["gameName", "gameUid"],
+          where: baseBetWhere,
+          _sum: { betAmount: true, winAmount: true },
+          _count: { id: true },
+          orderBy: { _sum: { betAmount: "desc" } },
+          take: 6,
+        })
+        .catch(() => []),
+      db.betHistory
+        .groupBy({
+          by: ["userId"],
+          where: { ...baseBetWhere, createdAt: { gte: fifteenMinsAgo } },
+        })
+        .catch(() => []),
+    ]);
+
+    const todayDeposits = Number(todayDepAgg._sum.amount ?? 0);
+    const todayWithdraws = Number(todayWdAgg._sum.amount ?? 0);
+    const totalBetsTurnover = Number(allBetAgg._sum.betAmount ?? 0);
+    const totalPlayerWins = Number(allBetAgg._sum.winAmount ?? 0);
+    const todayBetsTurnover = Number(todayBetAgg._sum.betAmount ?? 0);
+    const todayPlayerWins = Number(todayBetAgg._sum.winAmount ?? 0);
+
+    const livePulse = {
+      todayDeposits,
+      todayDepositsCount: Number(todayDepAgg._count.id ?? 0),
+      todayWithdraws,
+      todayWithdrawsCount: Number(todayWdAgg._count.id ?? 0),
+      todayNetCash: Number((todayDeposits - todayWithdraws).toFixed(2)),
+      pendingDepositsCount: Number(pendingDepAgg._count.id ?? 0),
+      pendingDepositsAmount: Number(pendingDepAgg._sum.amount ?? 0),
+      pendingWithdrawsCount: Number(pendingWdAgg._count.id ?? 0),
+      pendingWithdrawsAmount: Number(pendingWdAgg._sum.amount ?? 0),
+      liveInGameCount: livePlayersGroup.length,
+      totalBetsTurnover,
+      totalPlayerWins,
+      houseGamingEdge: Number((totalBetsTurnover - totalPlayerWins).toFixed(2)),
+      totalRoundsPlayed: Number(allBetAgg._count.id ?? 0),
+      todayBetsTurnover,
+      todayPlayerWins,
+      todayHouseEdge: Number((todayBetsTurnover - todayPlayerWins).toFixed(2)),
+    };
+
+    const topGames = (topGameGroups as any[]).map((g) => {
+      const b = Number(g._sum?.betAmount ?? 0);
+      const w = Number(g._sum?.winAmount ?? 0);
+      return {
+        gameName: g.gameName || `Game #${g.gameUid}`,
+        gameUid: g.gameUid || "",
+        rounds: Number(g._count?.id ?? 0),
+        totalBet: b,
+        totalWin: w,
+        houseProfit: Number((b - w).toFixed(2)),
+      };
+    });
+
+    const recentBets = recentBetRows.map((b) => ({
+      id: b.id,
+      playerPhone: b.user?.phone || b.memberAccount,
+      playerId: b.user?.playerId || b.memberAccount,
+      userId: b.userId,
+      gameName: b.gameName || `Game #${b.gameUid}`,
+      betAmount: Number(b.betAmount ?? 0),
+      winAmount: Number(b.winAmount ?? 0),
+      status: b.status,
+      createdAt: b.createdAt.toISOString(),
+    }));
+
+    const recentCashier = [
+      ...recentDepRows.map((d) => ({
+        id: d.id,
+        type: "DEPOSIT" as const,
+        amount: Number(d.amount ?? 0),
+        status: d.status,
+        method: d.walletNumber || "Mobile Banking",
+        trxId: d.trxID || d.trackingNumber || d.id.slice(-6),
+        playerPhone: d.user?.phone || "Player",
+        playerId: d.user?.playerId || "",
+        userId: d.userId,
+        createdAt: d.createdAt.toISOString(),
+      })),
+      ...recentWdRows.map((w) => ({
+        id: w.id,
+        type: "WITHDRAW" as const,
+        amount: Number(w.amount ?? 0),
+        status: w.status,
+        method: w.card?.walletNumber || "Payout",
+        trxId: `WD-${w.id.slice(-6).toUpperCase()}`,
+        playerPhone: w.user?.phone || "Player",
+        playerId: w.user?.playerId || "",
+        userId: w.userId,
+        createdAt: w.createdAt.toISOString(),
+      })),
+    ]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+      .slice(0, 10);
+
     // Custom date filter data
     let filteredData = undefined;
     if (startDate && endDate) {
@@ -421,6 +633,10 @@ export async function GET(req: NextRequest) {
       totalUserWalletBalance,
       netAdminBalance,
       subAdminInfo,
+      livePulse,
+      topGames,
+      recentBets,
+      recentCashier,
       recentTransactions,
       depositWithdraw: {
         filter: paymentFilter,

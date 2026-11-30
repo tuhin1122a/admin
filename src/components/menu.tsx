@@ -1,309 +1,208 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
-
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import useCurrentUser from "@/hook/useCurrentUser";
 import { HiMiniUsers } from "react-icons/hi2";
-import { MdDashboard, MdOutlinePayment } from "react-icons/md";
-
+import {
+  MdAccountCircle,
+  MdDashboard,
+  MdEmail,
+  MdOutlineAccountBalanceWallet,
+} from "react-icons/md";
 import { BiWorld } from "react-icons/bi";
 import { CiBank } from "react-icons/ci";
-import { FaCoins, FaGear, FaGift, FaImage, FaMobile } from "react-icons/fa6";
+import { FaCoins, FaGift, FaImage, FaMobile } from "react-icons/fa6";
 import { IoMdCode } from "react-icons/io";
 import { IoChatbubbles, IoGameController } from "react-icons/io5";
 import {
-    PiHandDepositFill,
-    PiHandWithdrawFill,
-    PiPasswordBold,
+  PiHandDepositFill,
+  PiHandWithdrawFill,
+  PiPasswordBold,
 } from "react-icons/pi";
 
-import { GiPlatform } from "react-icons/gi";
-import {
-    MdAccountCircle,
-    MdEmail,
-    MdOutlineAccountBalanceWallet,
-} from "react-icons/md";
+interface NavItem {
+  label: string;
+  link: string;
+  icon: any;
+  badge?: string;
+}
 
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import useCurrentUser from "@/hook/useCurrentUser";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+interface NavSection {
+  category: string;
+  items: NavItem[];
+}
 
-const getNavItems = (isSubAdmin: boolean) => {
+const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
   if (isSubAdmin) {
     return [
       {
-        label: "Agency Dashboard",
-        link: "/",
-        isActive: false,
-        icon: MdDashboard,
+        category: "COMMAND CENTER",
+        items: [
+          { label: "Agency Overview", link: "/", icon: MdDashboard },
+          {
+            label: "My Statement Ledger",
+            link: "/my-statement",
+            icon: MdOutlineAccountBalanceWallet,
+          },
+          {
+            label: "Buy Agent Credit",
+            link: "/sub-admins",
+            icon: FaCoins,
+            badge: "WALLET",
+          },
+        ],
       },
       {
-        label: "My Statement",
-        link: "/my-statement",
-        isActive: false,
-        icon: MdOutlineAccountBalanceWallet,
-      },
-      {
-        label: "My Banking Numbers",
-        link: "/add-banking",
-        isActive: false,
-        icon: CiBank,
-      },
-      {
-        label: "Player Transactions",
-        isActive: false,
-        icon: MdOutlinePayment,
-        subMenu: [
+        category: "CASHIER & BANKING",
+        items: [
           {
             label: "Player Deposits",
             link: "/deposits",
-            isActive: false,
             icon: PiHandDepositFill,
           },
           {
             label: "Player Withdraws",
             link: "/withdraws",
-            isActive: false,
             icon: PiHandWithdrawFill,
           },
+          { label: "My Banking Numbers", link: "/add-banking", icon: CiBank },
         ],
       },
       {
-        label: "My Players",
-        isActive: false,
-        icon: HiMiniUsers,
-        subMenu: [
+        category: "PLAYERS & BETS",
+        items: [
+          { label: "All My Players", link: "/users", icon: HiMiniUsers },
           {
-            label: "All Players",
-            link: "/users",
-            isActive: false,
-            icon: HiMiniUsers,
+            label: "Live Active Players",
+            link: "/active-users",
+            icon: IoGameController,
+            badge: "LIVE",
           },
           {
-            label: "Active Users",
-            link: "/active-users",
-            isActive: false,
+            label: "Casino Bet History",
+            link: "/bet-history",
             icon: IoGameController,
           },
+          {
+            label: "Player Bonus Config",
+            link: "/bonus-missions",
+            icon: FaGift,
+          },
         ],
       },
       {
-        label: "Player Bet History",
-        link: "/bet-history",
-        isActive: false,
-        icon: IoGameController,
-      },
-      {
-        label: "Buy Agent Balance",
-        link: "/sub-admins",
-        isActive: false,
-        icon: FaCoins,
-      },
-      {
-        label: "My Bonus Management",
-        link: "/bonus-missions",
-        isActive: false,
-        icon: FaGift,
-      },
-      {
-        label: "Setting",
-        isActive: false,
-        icon: FaGear,
-        subMenu: [
+        category: "ACCOUNT & SUPPORT",
+        items: [
+          { label: "Profile Account", link: "/account", icon: MdAccountCircle },
           {
-            label: "Account",
-            link: "/account",
-            isActive: false,
-            icon: MdAccountCircle,
-          },
-          {
-            label: "Password",
+            label: "Change Password",
             link: "/account/password",
-            isActive: false,
             icon: PiPasswordBold,
           },
+          { label: "Support Line", link: "/support", icon: IoChatbubbles },
         ],
-      },
-      {
-        label: "Support Line",
-        link: "/support",
-        isActive: false,
-        icon: IoChatbubbles,
       },
     ];
   }
 
-  // Super Admin nav (All items)
   return [
     {
-      label: "Dashboard",
-      link: "/",
-      isActive: false,
-      icon: MdDashboard,
-    },
-    {
-      label: "My Statement",
-      link: "/my-statement",
-      isActive: false,
-      icon: MdOutlineAccountBalanceWallet,
-    },
-    {
-      label: "Payment",
-      isActive: false,
-      icon: MdOutlinePayment,
-      subMenu: [
+      category: "COMMAND CENTER",
+      items: [
+        { label: "Live Sportsbook & Casino", link: "/", icon: MdDashboard },
         {
-          label: "Add Banking",
-          link: "/add-banking",
-          isActive: false,
-          icon: CiBank,
+          label: "Master Statement",
+          link: "/my-statement",
+          icon: MdOutlineAccountBalanceWallet,
         },
+      ],
+    },
+    {
+      category: "CASHIER & TREASURY",
+      items: [
         {
-          label: "Deposits",
+          label: "Player Deposits",
           link: "/deposits",
-          isActive: false,
           icon: PiHandDepositFill,
         },
         {
-          label: "Withdraws",
+          label: "Player Withdrawals",
           link: "/withdraws",
-          isActive: false,
           icon: PiHandWithdrawFill,
         },
+        {
+          label: "Direct User Recharge",
+          link: "/recharge",
+          icon: MdOutlineAccountBalanceWallet,
+        },
+        { label: "Banking Gateways", link: "/add-banking", icon: CiBank },
       ],
     },
     {
-      label: "Users",
-      isActive: false,
-      icon: HiMiniUsers,
-      subMenu: [
+      category: "PLAYERS & AGENTS",
+      items: [
+        { label: "All Players", link: "/users", icon: HiMiniUsers },
         {
-          label: "All Users",
-          link: "/users",
-          isActive: false,
-          icon: HiMiniUsers,
-        },
-        {
-          label: "Active Users",
+          label: "Live Active & GGR",
           link: "/active-users",
-          isActive: false,
           icon: IoGameController,
-        },
-      ],
-    },
-    {
-      label: "Platform",
-      isActive: false,
-      icon: GiPlatform,
-      subMenu: [
-        {
-          label: "Site",
-          link: "/site",
-          isActive: false,
-          icon: BiWorld,
-        },
-        {
-          label: "Banners & Sliders",
-          link: "/banners",
-          isActive: false,
-          icon: FaImage,
-        },
-        {
-          label: "Promotions & Wheel",
-          link: "/promotions",
-          isActive: false,
-          icon: FaGift,
-        },
-        {
-          label: "Bonus & Mission Control",
-          link: "/bonus-missions",
-          isActive: false,
-          icon: FaCoins,
+          badge: "LIVE",
         },
         {
           label: "Sub-Admins (Agents)",
           link: "/sub-admins",
-          isActive: false,
-          icon: HiMiniUsers,
-        },
-        {
-          label: "App Version & Update",
-          link: "/app-version",
-          isActive: false,
-          icon: FaMobile,
+          icon: FaCoins,
+          badge: "CREDIT",
         },
       ],
     },
     {
-      label: "Setting",
-      isActive: false,
-      icon: FaGear,
-      subMenu: [
+      category: "CASINO & GGR ENGINE",
+      items: [
         {
-          label: "Account",
-          link: "/account",
-          isActive: false,
-          icon: MdAccountCircle,
+          label: "Casino Bet History",
+          link: "/bet-history",
+          icon: IoGameController,
         },
         {
-          label: "Password",
-          link: "/account/password",
-          isActive: false,
-          icon: PiPasswordBold,
+          label: "Games & Providers",
+          link: "/games-management",
+          icon: IoGameController,
         },
+        { label: "SoftAPI & GGR Wallet", link: "/casino-api", icon: IoMdCode },
         {
-          label: "Email",
-          link: "/account/email",
-          isActive: false,
-          icon: MdEmail,
+          label: "9xBaji GGR Billing",
+          link: "/9xbaji-ggr",
+          icon: FaCoins,
+          badge: "17%",
         },
+        { label: "SoftAPI Webhook Logs", link: "/softapi-logs", icon: IoMdCode },
       ],
     },
     {
-      label: "User Recharge",
-      link: "/recharge",
-      isActive: false,
-      icon: MdOutlineAccountBalanceWallet,
+      category: "PROMOTIONS & PLATFORM",
+      items: [
+        {
+          label: "Bonus & Mission Engine",
+          link: "/bonus-missions",
+          icon: FaCoins,
+        },
+        { label: "Promotions & Wheel", link: "/promotions", icon: FaGift },
+        { label: "Banners & Sliders", link: "/banners", icon: FaImage },
+        { label: "Site Limits & Config", link: "/site", icon: BiWorld },
+        { label: "APK Version Control", link: "/app-version", icon: FaMobile },
+        { label: "Support Line", link: "/support", icon: IoChatbubbles },
+      ],
     },
     {
-      label: "Games & Providers",
-      link: "/games-management",
-      isActive: false,
-      icon: IoGameController,
-    },
-    {
-      label: "Bet History",
-      link: "/bet-history",
-      isActive: false,
-      icon: IoGameController,
-    },
-    {
-      label: "Casino SoftAPI",
-      link: "/casino-api",
-      isActive: false,
-      icon: IoMdCode,
-    },
-    {
-      label: "9xBaji GGR Control",
-      link: "/9xbaji-ggr",
-      isActive: false,
-      icon: FaCoins,
-    },
-    {
-      label: "SoftAPI Response Logs",
-      link: "/softapi-logs",
-      isActive: false,
-      icon: IoMdCode,
-    },
-    {
-      label: "Support Line",
-      link: "/support",
-      isActive: false,
-      icon: IoChatbubbles,
+      category: "OPERATOR ACCOUNT",
+      items: [
+        { label: "Admin Profile", link: "/account", icon: MdAccountCircle },
+        { label: "Password", link: "/account/password", icon: PiPasswordBold },
+        { label: "Email", link: "/account/email", icon: MdEmail },
+      ],
     },
   ];
 };
@@ -317,135 +216,83 @@ const Menu = ({ isOpen = false, onClose }: MenuProps) => {
   const pathname = usePathname();
   const currentUser = useCurrentUser();
   const isSubAdmin = (currentUser as any)?.role === "SUBADMIN";
-
-  const [toggledMenu, setToggledMenu] = useState("");
-  const [navData, setNavData] = useState(() => getNavItems(false));
-
-  useEffect(() => {
-    if (onClose) onClose();
-  }, [pathname]);
-
-  useEffect(() => {
-    const items = getNavItems(isSubAdmin);
-    items.forEach((s: any) => {
-      if (s.subMenu) {
-        s.isActive = s.subMenu.some((item: any) => item.link === pathname);
-        s.subMenu.forEach((item: any) => {
-          item.isActive = item.link === pathname;
-        });
-      } else {
-        s.isActive = pathname === s.link;
-      }
-    });
-    setNavData(items);
-  }, [pathname, isSubAdmin]);
-
-  const handleLinkClick = () => {
-    if (onClose) onClose();
-  };
+  const sections = getGroupedNav(isSubAdmin);
 
   return (
     <>
-      {/* Mobile Backdrop Overlay */}
       {isOpen && (
         <div
           onClick={onClose}
-          className="fixed inset-0 top-16 bg-black/70 backdrop-blur-xs z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 top-14 bg-black/75 backdrop-blur-xs z-40 lg:hidden transition-opacity"
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar Drawer */}
       <aside
-        className={`fixed top-16 left-0 bottom-0 w-64 bg-primary border-r border-gray-800 overflow-y-auto transition-transform duration-300 ease-in-out z-50 shadow-2xl lg:shadow-none ${
+        className={`fixed top-14 left-0 bottom-0 w-60 bg-[#0a0f1c] border-r border-[#1e293b] overflow-y-auto scrollbar-sm transition-transform duration-200 ease-in-out z-50 ${
           isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
-        {/* Mobile Header indicator inside sidebar */}
-        <div className="p-3 border-b border-gray-800/60 lg:hidden flex items-center justify-between">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-            Navigation Menu
+        <div className="p-2.5 border-b border-[#1e293b] lg:hidden flex items-center justify-between">
+          <span className="text-[10px] font-bold text-amber-400 uppercase tracking-widest">
+            Operator Navigation
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-gray-400 hover:text-white hover:bg-gray-800"
-            aria-label="Close menu"
+            className="p-1 rounded-[2px] text-slate-400 hover:text-white hover:bg-slate-800"
           >
             <i className="fa-solid fa-xmark text-sm w-4 text-center"></i>
           </button>
         </div>
 
-        <nav className="p-3 sm:p-4 pb-20 lg:pb-6">
-          <ul className="space-y-1.5 sm:space-y-2">
-            {navData.map((nav, i) => {
-              if (nav.subMenu) {
-                return (
-                  <li key={i}>
-                    <Collapsible onOpenChange={() => setToggledMenu(nav.label)}>
-                      <CollapsibleTrigger
-                        asChild
-                        className={`${
-                          nav.isActive &&
-                          "bg-blue-600 hover:!bg-blue-700 !rounded-button text-white"
+        <nav className="p-2.5 pb-16 lg:pb-6 space-y-4">
+          {sections.map((section) => (
+            <div key={section.category}>
+              <div className="px-2.5 mb-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-500 font-mono">
+                {section.category}
+              </div>
+              <ul className="space-y-0.5">
+                {section.items.map((item) => {
+                  const isActive = pathname === item.link;
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.link}>
+                      <Link
+                        href={item.link}
+                        onClick={() => onClose && onClose()}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[3px] text-xs font-medium transition-all ${
+                          isActive
+                            ? "bg-amber-500/15 text-amber-400 border-l-2 border-amber-400 font-bold"
+                            : "text-slate-300 hover:bg-[#131c2e] hover:text-white"
                         }`}
                       >
-                        <Button
-                          variant="ghost"
-                          className="w-full justify-between text-left !rounded-button whitespace-nowrap text-sm"
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <nav.icon className="w-5 h-5 shrink-0" />
-                            <span className="truncate">{nav.label}</span>
-                          </span>
-                          <i
-                            className={`fa-solid fa-chevron-${
-                              toggledMenu == nav.label ? "down" : "right"
-                            } text-xs`}
-                          ></i>
-                        </Button>
-                      </CollapsibleTrigger>
-                      <CollapsibleContent className="pl-6 space-y-1 mt-1">
-                        {nav.subMenu.map((submenu, j) => (
-                          <Link
-                            href={submenu.link}
-                            key={j}
-                            onClick={handleLinkClick}
-                            className={`w-full flex items-center gap-2.5 py-2 px-2.5 rounded-lg text-sm justify-start hover:text-white hover:bg-white/5 transition-colors text-left !rounded-button whitespace-nowrap ${
-                              submenu.isActive
-                                ? "text-blue-400 font-medium bg-blue-600/10"
-                                : "text-gray-300"
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Icon
+                            className={`w-4 h-4 shrink-0 ${
+                              isActive ? "text-amber-400" : "text-slate-400"
+                            }`}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        {item.badge && (
+                          <span
+                            className={`text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-[2px] ${
+                              item.badge === "LIVE"
+                                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                                : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
                             }`}
                           >
-                            <submenu.icon className="w-4 h-4 shrink-0" />
-                            <span className="truncate">{submenu.label}</span>
-                          </Link>
-                        ))}
-                      </CollapsibleContent>
-                    </Collapsible>
-                  </li>
-                );
-              } else {
-                return (
-                  <li key={i}>
-                    <Link
-                      href={nav.link}
-                      onClick={handleLinkClick}
-                      prefetch={nav.link === "/api" ? false : undefined}
-                      className={`w-full flex gap-2.5 items-center justify-start text-left px-3.5 py-2.5 rounded-lg text-sm transition-colors ${
-                        nav.isActive
-                          ? "bg-blue-600 text-white font-medium hover:bg-blue-700"
-                          : "text-gray-300 hover:bg-white/5 hover:text-white"
-                      } !rounded-button whitespace-nowrap`}
-                    >
-                      <nav.icon className="w-5 h-5 shrink-0" />
-                      <span className="truncate">{nav.label}</span>
-                    </Link>
-                  </li>
-                );
-              }
-            })}
-          </ul>
+                            {item.badge}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
       </aside>
     </>

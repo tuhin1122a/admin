@@ -1,9 +1,18 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { PeriodStats, SubAdminDashboardInfo } from "@/type/dashboard";
+import {
+  LivePulseStats,
+  PeriodStats,
+  SubAdminDashboardInfo,
+} from "@/type/dashboard";
 import { useState } from "react";
-import { IoMdArrowUp } from "react-icons/io";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
+import Link from "next/link";
+
+const fmtMoney = (n: number | undefined | null) =>
+  `৳ ${Number(n ?? 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
 
 const Statistics = ({
   totalRevenue,
@@ -12,10 +21,10 @@ const Statistics = ({
   totalUsers,
   payoutsIssued,
   pendingWithdrawals,
-  successDeposits,
   netAdminBalance,
   totalUserWalletBalance,
   subAdminInfo,
+  livePulse,
 }: {
   totalUsers?: PeriodStats;
   activeUsers?: PeriodStats;
@@ -27,236 +36,296 @@ const Statistics = ({
   netAdminBalance?: PeriodStats;
   totalUserWalletBalance?: number;
   subAdminInfo?: SubAdminDashboardInfo | null;
+  livePulse?: LivePulseStats;
 }) => {
   const isAgent = Boolean(subAdminInfo?.isSubAdmin);
-  const commRate = subAdminInfo?.commissionRate ?? 0;
+  const [period, setPeriod] = useState<"all" | "month" | "7days">("all");
+
+  const getVal = (stat?: PeriodStats) => {
+    if (!stat) return 0;
+    if (period === "7days") return stat.last7Days;
+    if (period === "month") return stat.last30Days;
+    return stat.allTime;
+  };
+
+  const depositsVal = getVal(totalRevenue);
+  const withdrawsVal = getVal(payoutsIssued);
+  const netCashVal = getVal(netAdminBalance);
+  const totalPlayersVal = getVal(totalUsers);
+  const activePlayersVal = getVal(activeUsers);
+  const bannedPlayersVal = getVal(bannedUsers);
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 mb-5 sm:mb-6">
-      {isAgent && subAdminInfo && (
-        <StatisticsCard
-          data={{
-            allTime: subAdminInfo.availableBalance ?? subAdminInfo.commissionEarned ?? 0,
-            last30Days: subAdminInfo.availableBalance ?? subAdminInfo.commissionEarned ?? 0,
-            last7Days: subAdminInfo.availableBalance ?? subAdminInfo.commissionEarned ?? 0,
-            bgColor: "bg-emerald-500/15",
-            textColor: "text-emerald-400",
-            icon: "fa-solid fa-coins",
-            label: "My Agent Credit Balance (৳)",
-          }}
-        />
-      )}
+    <div className="space-y-3 mb-5">
+      {/* Section Header & Period Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0c1220] border border-[#1e293b] px-3.5 py-2 rounded-[3px]">
+        <div className="flex items-center gap-2">
+          <span className="w-2 h-2 rounded-[1px] bg-amber-400" />
+          <span className="text-xs font-extrabold uppercase tracking-wider text-slate-200 font-mono">
+            {isAgent
+              ? "AGENCY FINANCIAL & GAMING TELEMETRY"
+              : "SPORTSBOOK & CASINO EXECUTIVE TELEMETRY"}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 bg-[#070b14] p-0.5 border border-[#1e293b] rounded-[2px]">
+          {(
+            [
+              ["7days", "7 DAYS"],
+              ["month", "30 DAYS"],
+              ["all", "ALL TIME"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setPeriod(key)}
+              className={`px-2.5 py-1 text-[10px] font-mono font-bold rounded-[2px] transition-colors cursor-pointer ${
+                period === key
+                  ? "bg-amber-500 text-black"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-      {isAgent && subAdminInfo && (
-        <StatisticsCard
-          data={{
-            allTime: subAdminInfo.allocatedCredit ?? 0,
-            last30Days: subAdminInfo.allocatedCredit ?? 0,
-            last7Days: subAdminInfo.allocatedCredit ?? 0,
-            bgColor: "bg-amber-500/10",
-            textColor: "text-amber-400",
-            icon: "fa-solid fa-building-columns",
-            label: "Total Credit Bought from Admin",
-          }}
-        />
-      )}
+      {/* ROW 1: 4 Primary Financial & Gaming Hero Terminals */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Card 1: Total Approved Deposits */}
+        <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-emerald-500 rounded-[3px] p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
+              {isAgent ? "MY PLAYERS DEPOSITS" : "TOTAL CASH DEPOSITS"}
+            </span>
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-[2px]">
+              INFLOW
+            </span>
+          </div>
+          <div className="text-xl sm:text-2xl font-black font-mono text-emerald-400 my-1.5 truncate">
+            {fmtMoney(depositsVal)}
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
+            <span>
+              Today:{" "}
+              <strong className="text-white">
+                {fmtMoney(livePulse?.todayDeposits)}
+              </strong>{" "}
+              ({livePulse?.todayDepositsCount ?? 0})
+            </span>
+            <Link
+              href="/deposits"
+              className="text-emerald-400 hover:underline font-bold"
+            >
+              Pending: {livePulse?.pendingDepositsCount ?? 0} →
+            </Link>
+          </div>
+        </div>
 
-      {netAdminBalance && (
-        <StatisticsCard
-          data={{
-            ...netAdminBalance,
-            bgColor: "bg-yellow-500/10",
-            textColor: "text-yellow-500",
-            icon: "fa-solid fa-sack-dollar",
-            label: isAgent
-              ? "Agency Net Profit (Dep − Wd)"
-              : "My Balance (Deposit − Withdraw)",
-          }}
-        />
-      )}
+        {/* Card 2: Total Approved Withdrawals */}
+        <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-rose-500 rounded-[3px] p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
+              {isAgent ? "MY PLAYERS WITHDRAWS" : "TOTAL PAYOUTS ISSUED"}
+            </span>
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 rounded-[2px]">
+              OUTFLOW
+            </span>
+          </div>
+          <div className="text-xl sm:text-2xl font-black font-mono text-rose-400 my-1.5 truncate">
+            {fmtMoney(withdrawsVal)}
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
+            <span>
+              Today:{" "}
+              <strong className="text-white">
+                {fmtMoney(livePulse?.todayWithdraws)}
+              </strong>{" "}
+              ({livePulse?.todayWithdrawsCount ?? 0})
+            </span>
+            <Link
+              href="/withdraws"
+              className="text-rose-400 hover:underline font-bold"
+            >
+              Queue: {livePulse?.pendingWithdrawsCount ?? 0} (
+              {fmtMoney(getVal(pendingWithdrawals))})
+            </Link>
+          </div>
+        </div>
 
-      {totalUserWalletBalance !== undefined && (
-        <StatisticsCard
-          data={{
-            allTime: totalUserWalletBalance,
-            last30Days: totalUserWalletBalance,
-            last7Days: totalUserWalletBalance,
-            bgColor: "bg-sky-500/10",
-            textColor: "text-sky-500",
-            icon: "fa-solid fa-wallet",
-            label: isAgent
-              ? "My Players' Total Wallet Balance"
-              : "Users' Total Wallet Balance",
-          }}
-        />
-      )}
+        {/* Card 3: Net Cash Flow OR Sub-Agent Credit Balance */}
+        {isAgent && subAdminInfo ? (
+          <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-amber-400 rounded-[3px] p-3.5 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
+                MY AGENT CREDIT BALANCE
+              </span>
+              <Link
+                href="/sub-admins"
+                className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-amber-500 text-black rounded-[2px]"
+              >
+                + TOP UP
+              </Link>
+            </div>
+            <div className="text-xl sm:text-2xl font-black font-mono text-amber-400 my-1.5 truncate">
+              {fmtMoney(subAdminInfo.availableBalance)}
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
+              <span>
+                Bought:{" "}
+                <strong className="text-white">
+                  {fmtMoney(subAdminInfo.allocatedCredit)}
+                </strong>
+              </span>
+              <span className="text-purple-400">
+                Bonus Used: -{fmtMoney(subAdminInfo.totalAllPlayerBonuses)}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-amber-400 rounded-[3px] p-3.5 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                NET CASH FLOW (DEP − WD)
+              </span>
+              <span
+                className={`px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-[2px] border ${
+                  netCashVal >= 0
+                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                    : "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                }`}
+              >
+                {netCashVal >= 0 ? "PROFIT" : "DEFICIT"}
+              </span>
+            </div>
+            <div
+              className={`text-xl sm:text-2xl font-black font-mono my-1.5 truncate ${
+                netCashVal >= 0 ? "text-amber-400" : "text-rose-400"
+              }`}
+            >
+              {netCashVal >= 0 ? "+" : ""}
+              {fmtMoney(netCashVal)}
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
+              <span>
+                Today Net:{" "}
+                <strong
+                  className={
+                    (livePulse?.todayNetCash ?? 0) >= 0
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                  }
+                >
+                  {fmtMoney(livePulse?.todayNetCash)}
+                </strong>
+              </span>
+              <Link
+                href="/my-statement"
+                className="text-amber-400 hover:underline font-bold"
+              >
+                Ledger →
+              </Link>
+            </div>
+          </div>
+        )}
 
-      {totalUsers && (
-        <StatisticsCard
-          data={{
-            ...totalUsers,
-            bgColor: "bg-blue-500/10",
-            textColor: "text-blue-500",
-            icon: "fa-solid fa-users",
-            label: isAgent ? "My Total Players" : "Total Users",
-          }}
-        />
-      )}
+        {/* Card 4: Casino Turnover & House Win */}
+        <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-cyan-400 rounded-[3px] p-3.5 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
+              CASINO BET TURNOVER
+            </span>
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 rounded-[2px]">
+              {(livePulse?.totalRoundsPlayed ?? 0).toLocaleString()} ROUNDS
+            </span>
+          </div>
+          <div className="text-xl sm:text-2xl font-black font-mono text-cyan-400 my-1.5 truncate">
+            {fmtMoney(livePulse?.totalBetsTurnover)}
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
+            <span>
+              Wins:{" "}
+              <strong className="text-white">
+                {fmtMoney(livePulse?.totalPlayerWins)}
+              </strong>
+            </span>
+            <span
+              className={
+                (livePulse?.houseGamingEdge ?? 0) >= 0
+                  ? "text-emerald-400 font-bold"
+                  : "text-rose-400 font-bold"
+              }
+            >
+              Diff: {fmtMoney(livePulse?.houseGamingEdge)}
+            </span>
+          </div>
+        </div>
+      </div>
 
-      {activeUsers && (
-        <StatisticsCard
-          data={{
-            ...activeUsers,
-            bgColor: "bg-green-500/10",
-            textColor: "text-green-500",
-            icon: "fa-solid fa-user-check",
-            label: isAgent ? "My Active Players" : "Active Users",
-          }}
-        />
-      )}
+      {/* ROW 2: 4 Compact Secondary Telemetry Strips */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-mono uppercase text-slate-400">
+              {isAgent ? "MY PLAYERS WALLET" : "PLAYERS WALLET LIABILITY"}
+            </div>
+            <div className="text-base sm:text-lg font-extrabold font-mono text-sky-400 mt-0.5">
+              {fmtMoney(totalUserWalletBalance)}
+            </div>
+          </div>
+          <i className="fa-solid fa-wallet text-sky-400/70 text-lg" />
+        </div>
 
-      {bannedUsers && (
-        <StatisticsCard
-          data={{
-            ...bannedUsers,
-            bgColor: "bg-red-500/10",
-            textColor: "text-red-500",
-            icon: "fa-solid fa-user-slash",
-            label: isAgent ? "Banned Players" : "Banned Users",
-          }}
-        />
-      )}
+        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-mono uppercase text-slate-400">
+              {isAgent ? "MY REGISTERED PLAYERS" : "TOTAL REGISTERED PLAYERS"}
+            </div>
+            <div className="text-base sm:text-lg font-extrabold font-mono text-white mt-0.5">
+              {totalPlayersVal.toLocaleString()}{" "}
+              <span className="text-[11px] text-emerald-400 font-normal">
+                ({activePlayersVal} active)
+              </span>
+            </div>
+          </div>
+          <i className="fa-solid fa-users text-blue-400/70 text-lg" />
+        </div>
 
-      {totalRevenue && (
-        <StatisticsCard
-          data={{
-            ...totalRevenue,
-            bgColor: "bg-emerald-500/10",
-            textColor: "text-emerald-500",
-            icon: "fa-solid fa-money-bill-wave",
-            label: isAgent ? "My Players' Total Deposits" : "Total Revenue",
-          }}
-        />
-      )}
+        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-mono uppercase text-slate-400">
+              LIVE IN-GAME NOW (15M)
+            </div>
+            <div className="text-base sm:text-lg font-extrabold font-mono text-emerald-400 mt-0.5 flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              {livePulse?.liveInGameCount ?? 0} Playing
+            </div>
+          </div>
+          <Link
+            href="/active-users"
+            className="text-[11px] font-mono text-amber-400 hover:underline"
+          >
+            View →
+          </Link>
+        </div>
 
-      {payoutsIssued && (
-        <StatisticsCard
-          data={{
-            ...payoutsIssued,
-            bgColor: "bg-purple-500/10",
-            textColor: "text-purple-500",
-            icon: "fa-solid fa-hand-holding-dollar",
-            label: isAgent
-              ? "My Players' Total Withdraws"
-              : "Total Payouts (Withdraws)",
-          }}
-        />
-      )}
-
-      {pendingWithdrawals && (
-        <StatisticsCard
-          data={{
-            ...pendingWithdrawals,
-            bgColor: "bg-amber-500/10",
-            textColor: "text-amber-500",
-            icon: "fa-solid fa-clock",
-            label: isAgent
-              ? "Pending Player Withdrawals"
-              : "Pending Withdrawals",
-          }}
-        />
-      )}
-
-      {successDeposits && !isAgent && (
-        <StatisticsCard
-          data={{
-            ...successDeposits,
-            bgColor: "bg-cyan-500/10",
-            textColor: "text-cyan-500",
-            icon: "fa-solid fa-arrow-right-to-bracket",
-            label: "Success Deposits",
-          }}
-        />
-      )}
+        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
+          <div>
+            <div className="text-[10px] font-mono uppercase text-slate-400">
+              {isAgent ? "AGENCY NET P&L" : "SUSPENDED / BANNED"}
+            </div>
+            <div className="text-base sm:text-lg font-extrabold font-mono text-rose-400 mt-0.5">
+              {isAgent
+                ? fmtMoney(netCashVal)
+                : `${bannedPlayersVal.toLocaleString()} Accounts`}
+            </div>
+          </div>
+          <i className="fa-solid fa-shield-halved text-rose-400/70 text-lg" />
+        </div>
+      </div>
     </div>
   );
 };
 
 export default Statistics;
-
-const StatisticsCard = ({
-  data,
-}: {
-  data: PeriodStats & {
-    label: string;
-    icon: string;
-    bgColor: string;
-    textColor: string;
-  };
-}) => {
-  const [time, setTime] = useState("all");
-
-  const { allTime, last30Days, last7Days, label, icon, bgColor, textColor } =
-    data;
-
-  const formatValue = (val: any) => {
-    if (typeof val === "number") {
-      return Number(val).toLocaleString(undefined, {
-        minimumFractionDigits: Number.isInteger(val) ? 0 : 2,
-        maximumFractionDigits: 2,
-      });
-    }
-    return val ?? 0;
-  };
-
-  const activeValue =
-    time === "all" ? allTime : time === "month" ? last30Days : last7Days;
-
-  return (
-    <Card className="border-gray-800 bg-gray-900/90 shadow-md hover:border-gray-700 transition-all">
-      <CardHeader className="flex flex-row items-center justify-between p-3.5 sm:p-4 pb-2">
-        <CardTitle className="text-xs sm:text-sm font-medium text-gray-300 truncate max-w-[80%]">
-          {label}
-        </CardTitle>
-        <div className={`p-2 rounded-xl shrink-0 ${bgColor}`}>
-          <i className={`fa-solid ${icon} ${textColor} text-sm sm:text-base`}></i>
-        </div>
-      </CardHeader>
-      <CardContent className="p-3.5 sm:p-4 pt-1">
-        <div className="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">
-          {formatValue(activeValue)}
-        </div>
-        <div className="flex items-center justify-between mt-2 pt-2 border-t border-gray-800/60">
-          <span className="text-emerald-400 text-xs flex items-center font-medium">
-            <IoMdArrowUp className="w-3.5 h-3.5 mr-0.5" /> Live
-          </span>
-          <Tabs
-            defaultValue={time}
-            onValueChange={(value) => setTime(value)}
-          >
-            <TabsList className="h-6 sm:h-7 bg-gray-950/80 p-0.5 border border-gray-800">
-              <TabsTrigger
-                value="7days"
-                className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0 h-5"
-              >
-                7D
-              </TabsTrigger>
-              <TabsTrigger
-                value="month"
-                className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0 h-5"
-              >
-                Month
-              </TabsTrigger>
-              <TabsTrigger
-                value="all"
-                className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0 h-5"
-              >
-                All
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-      </CardContent>
-    </Card>
-  );
-};

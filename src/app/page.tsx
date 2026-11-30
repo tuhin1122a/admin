@@ -1,598 +1,412 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import React, { useState } from "react";
-import { Button } from "@/components/ui/button";
-
-import { format } from "date-fns";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import * as echarts from "echarts";
-import { useEffect, useRef } from "react";
+import Link from "next/link";
+import moment from "moment";
 import { useFetchDashboardQuery } from "@/lib/features/dashboardApiSlice";
 import Statistics from "@/components/home/statistics";
 import CookieLoader from "@/components/loaders/cookie-loader";
 import DepositWithdrowChart from "@/components/home/dp-wp-chart";
-import ChartFilter from "@/components/home/chart-filter";
 import SoftApiStatusBanner from "@/components/home/softapi-status-banner";
 import SubAdminHeader from "@/components/home/sub-admin-header";
 import AgentPayDownloadBanner from "@/components/home/agent-pay-download-banner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+
+const fmtTk = (n: number | undefined | null) =>
+  `৳ ${Number(n ?? 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+
 const App: React.FC = () => {
   const [paymentChartFilter, setPaymentChartFilter] = useState("7days");
 
-  const { data, isLoading } = useFetchDashboardQuery({
+  const { data, isLoading, isFetching, refetch } = useFetchDashboardQuery({
     startDate: "",
     endDate: "",
     paymentFilter: paymentChartFilter,
   });
 
-  const [date, setDate] = useState<Date>();
-  const revenueChartRef = useRef<HTMLDivElement>(null);
-  const depositsChartRef = useRef<HTMLDivElement>(null);
+  if (!data || isLoading) {
+    return (
+      <div className="flex w-full h-[80vh] justify-center items-center">
+        <CookieLoader />
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    if (revenueChartRef.current) {
-      const chart = echarts.init(revenueChartRef.current);
-      const option = {
-        animation: false,
-        tooltip: {
-          trigger: "axis",
-        },
-        legend: {
-          data: ["Revenue", "Payouts"],
-          textStyle: {
-            color: "#ffffff",
-          },
-        },
-        grid: {
-          left: "3%",
-          right: "4%",
-          bottom: "3%",
-          containLabel: true,
-        },
-        xAxis: {
-          type: "category",
-          boundaryGap: false,
-          data: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-          axisLabel: {
-            color: "#ffffff",
-          },
-        },
-        yAxis: {
-          type: "value",
-          axisLabel: {
-            color: "#ffffff",
-          },
-        },
-        series: [
-          {
-            name: "Revenue",
-            type: "line",
-            data: [120, 132, 101, 134, 90, 230, 210],
-            smooth: true,
-            lineStyle: {
-              width: 3,
-            },
-            itemStyle: {
-              color: "#10b981",
-            },
-            areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                {
-                  offset: 0,
-                  color: "rgba(16, 185, 129, 0.6)",
-                },
-                {
-                  offset: 1,
-                  color: "rgba(16, 185, 129, 0.1)",
-                },
-              ]),
-            },
-          },
-          {
-            name: "Payouts",
-            type: "line",
-            data: [82, 93, 90, 93, 129, 133, 132],
-            smooth: true,
-            lineStyle: {
-              width: 3,
-            },
-            itemStyle: {
-              color: "#f43f5e",
-            },
-            areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                {
-                  offset: 0,
-                  color: "rgba(244, 63, 94, 0.6)",
-                },
-                {
-                  offset: 1,
-                  color: "rgba(244, 63, 94, 0.1)",
-                },
-              ]),
-            },
-          },
-        ],
-      };
-      chart.setOption(option);
-      return () => {
-        chart.dispose();
-      };
-    }
-  }, [revenueChartRef]);
-
-  useEffect(() => {
-    if (depositsChartRef.current) {
-      const chart = echarts.init(depositsChartRef.current);
-      const option = {
-        animation: false,
-        tooltip: {
-          trigger: "axis",
-          axisPointer: {
-            type: "shadow",
-          },
-        },
-        legend: {
-          data: ["Deposits", "Withdrawals"],
-          textStyle: {
-            color: "#ffffff",
-          },
-        },
-        grid: {
-          left: "3%",
-          right: "4%",
-          bottom: "3%",
-          containLabel: true,
-        },
-        xAxis: {
-          type: "category",
-          data: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-          axisLabel: {
-            color: "#ffffff",
-          },
-        },
-        yAxis: {
-          type: "value",
-          axisLabel: {
-            color: "#ffffff",
-          },
-        },
-        series: [
-          {
-            name: "Deposits",
-            type: "bar",
-            data: [320, 332, 301, 334, 390, 330, 320],
-            itemStyle: {
-              color: "#3b82f6",
-            },
-          },
-          {
-            name: "Withdrawals",
-            type: "bar",
-            data: [220, 182, 191, 234, 290, 330, 310],
-            itemStyle: {
-              color: "#8b5cf6",
-            },
-          },
-        ],
-      };
-      chart.setOption(option);
-      return () => {
-        chart.dispose();
-      };
-    }
-  }, [depositsChartRef]);
-
-  // const recentTransactions = [
-  //   {
-  //     id: "TX-78945",
-  //     user: "John Smith",
-  //     type: "Deposit",
-  //     amount: "$1,200.00",
-  //     status: "Completed",
-  //     date: "2025-05-19 09:23:45",
-  //   },
-  //   {
-  //     id: "TX-78946",
-  //     user: "Sarah Johnson",
-  //     type: "Withdrawal",
-  //     amount: "$850.00",
-  //     status: "Pending",
-  //     date: "2025-05-19 08:15:22",
-  //   },
-  //   {
-  //     id: "TX-78947",
-  //     user: "Michael Brown",
-  //     type: "Deposit",
-  //     amount: "$500.00",
-  //     status: "Completed",
-  //     date: "2025-05-19 07:45:10",
-  //   },
-  //   {
-  //     id: "TX-78948",
-  //     user: "Emily Davis",
-  //     type: "Withdrawal",
-  //     amount: "$1,500.00",
-  //     status: "Failed",
-  //     date: "2025-05-19 06:30:55",
-  //   },
-  //   {
-  //     id: "TX-78949",
-  //     user: "David Wilson",
-  //     type: "Deposit",
-  //     amount: "$2,000.00",
-  //     status: "Completed",
-  //     date: "2025-05-18 23:10:33",
-  //   },
-  //   {
-  //     id: "TX-78950",
-  //     user: "Jessica Taylor",
-  //     type: "Withdrawal",
-  //     amount: "$750.00",
-  //     status: "Completed",
-  //     date: "2025-05-18 22:05:17",
-  //   },
-  //   {
-  //     id: "TX-78951",
-  //     user: "James Anderson",
-  //     type: "Deposit",
-  //     amount: "$3,000.00",
-  //     status: "Completed",
-  //     date: "2025-05-18 20:45:09",
-  //   },
-  // ];
+  const isSubAdmin = Boolean(data?.subAdminInfo?.isSubAdmin);
+  const pulse = data?.livePulse;
+  const topGames = data?.topGames || [];
+  const recentBets = data?.recentBets || [];
+  const recentCashier = data?.recentCashier || [];
 
   return (
-    <>
-      {data && !isLoading && (
-        <div className="  min-h-screen">
-          {/* Top Title & Filters Bar - fully responsive for mobile & desktop */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 sm:mb-6">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                {data?.subAdminInfo?.isSubAdmin ? "Agency Overview" : "Dashboard Overview"}
-              </h2>
-              <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
-                {data?.subAdminInfo?.isSubAdmin
-                  ? "Real-time player monitoring & agency earnings"
-                  : "Live casino GGR, financial stats & player monitoring"}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="flex-1 sm:flex-initial sm:w-[210px] justify-start text-left font-normal text-xs sm:text-sm !rounded-button whitespace-nowrap bg-gray-900 border-gray-800"
-                  >
-                    <i className="fa-regular fa-calendar mr-2 shrink-0"></i>
-                    <span className="truncate">
-                      {date ? format(date, "PPP") : "Select date range"}
-                    </span>
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="end">
-                  <Calendar
-                    mode="single"
-                    selected={date}
-                    onSelect={setDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-              <Button
-                variant="outline"
-                size="sm"
-                className="!rounded-button whitespace-nowrap bg-gray-900 border-gray-800 text-xs sm:text-sm h-9"
-              >
-                <i className="fa-solid fa-filter mr-1.5 sm:mr-2"></i> Filter
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="!rounded-button whitespace-nowrap bg-gray-900 border-gray-800 text-xs sm:text-sm h-9"
-              >
-                <i className="fa-solid fa-download mr-1.5 sm:mr-2"></i> Export
-              </Button>
-            </div>
+    <div className="space-y-4 pb-10">
+      {/* Top Operator Command Bar */}
+      <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="w-10 h-10 rounded-[3px] bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg font-black shrink-0">
+            <i className="fa-solid fa-tower-broadcast" />
           </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base sm:text-lg font-black uppercase tracking-tight text-white">
+                {isSubAdmin
+                  ? `AGENCY COMMAND CENTER (${data.subAdminInfo?.agentCode})`
+                  : "RK444 SPORTSBOOK & CASINO COMMAND CENTER"}
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-[2px]">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                REAL-TIME FEED
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 font-mono mt-0.5">
+              {isSubAdmin
+                ? "Live player deposits, withdrawals, bonus deductions & casino bet activity"
+                : "Live casino GGR monitor, cashier queue, game telemetry & real-time bet ticker"}
+            </p>
+          </div>
+        </div>
 
-          {/* If sub-admin, show their Agency Header with referral link & stats */}
-          {data?.subAdminInfo?.isSubAdmin && (
-            <SubAdminHeader info={data.subAdminInfo} />
-          )}
+        {/* Quick Operator Action Buttons */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/deposits">
+            <Button
+              size="sm"
+              className="h-8 px-3 rounded-[3px] bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold cursor-pointer"
+            >
+              <i className="fa-solid fa-arrow-down mr-1.5" />
+              Deposits ({pulse?.pendingDepositsCount ?? 0})
+            </Button>
+          </Link>
+          <Link href="/withdraws">
+            <Button
+              size="sm"
+              className="h-8 px-3 rounded-[3px] bg-rose-600 hover:bg-rose-500 text-white font-mono text-xs font-bold cursor-pointer"
+            >
+              <i className="fa-solid fa-arrow-up mr-1.5" />
+              Withdraws ({pulse?.pendingWithdrawsCount ?? 0})
+            </Button>
+          </Link>
+          <Link href="/active-users">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 px-3 rounded-[3px] bg-[#111827] border-[#1e293b] text-amber-400 hover:bg-amber-500/10 font-mono text-xs font-bold cursor-pointer"
+            >
+              <i className="fa-solid fa-gamepad mr-1.5" />
+              In-Game ({pulse?.liveInGameCount ?? 0})
+            </Button>
+          </Link>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => refetch()}
+            className="h-8 px-2.5 rounded-[3px] bg-[#111827] border-[#1e293b] text-slate-200 hover:text-white font-mono text-xs cursor-pointer"
+          >
+            <i
+              className={`fa-solid fa-rotate mr-1 ${
+                isFetching ? "animate-spin text-amber-400" : ""
+              }`}
+            />
+            Sync
+          </Button>
+        </div>
+      </div>
 
-          {/* SoftAPI Casino Status & GGR Wallet Banner - Super Admin only */}
-          {!data?.subAdminInfo?.isSubAdmin && <SoftApiStatusBanner />}
+      {/* Sub-Admin Agency Header OR Super Admin SoftAPI & APK Banners */}
+      {isSubAdmin && data?.subAdminInfo ? (
+        <SubAdminHeader info={data.subAdminInfo} />
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
+          <SoftApiStatusBanner />
+          <AgentPayDownloadBanner />
+        </div>
+      )}
 
-          {/* RK444 Agent Pay APK Download - Mother Admin only (hidden from Sub-Admins/Agents) */}
-          {!data?.subAdminInfo?.isSubAdmin && <AgentPayDownloadBanner />}
+      {/* Main Financial & Casino Telemetry Cards */}
+      <Statistics
+        totalUsers={data?.totalUsers}
+        activeUsers={data?.activeUsers}
+        bannedUsers={data?.bannedUsers}
+        payoutsIssued={data?.payoutsIssued}
+        pendingWithdrawals={data?.pendingWithdrawals}
+        successDeposits={data?.successDeposits}
+        totalRevenue={data?.totalRevenue}
+        netAdminBalance={data?.netAdminBalance}
+        totalUserWalletBalance={data?.totalUserWalletBalance}
+        subAdminInfo={data?.subAdminInfo}
+        livePulse={pulse}
+      />
 
-          {/* Stats Cards */}
-          <Statistics
-            totalUsers={data?.totalUsers}
-            activeUsers={data?.activeUsers}
-            bannedUsers={data?.bannedUsers}
-            payoutsIssued={data?.payoutsIssued}
-            pendingWithdrawals={data?.pendingWithdrawals}
-            successDeposits={data?.successDeposits}
-            totalRevenue={data?.totalRevenue}
-            netAdminBalance={data?.netAdminBalance}
-            totalUserWalletBalance={data?.totalUserWalletBalance}
-            subAdminInfo={data?.subAdminInfo}
-          />
-          {/* Charts Section */}
-          {/* <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Revenue & Payouts (Last 7 Days)</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div ref={revenueChartRef} style={{ height: "300px" }}></div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Deposits vs Withdrawals</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div ref={depositsChartRef} style={{ height: "300px" }}></div>
-                </CardContent>
-              </Card>
-            </div> */}
-          <ChartFilter
-            onSelect={(value) => {
-              if (value !== paymentChartFilter) {
-                setPaymentChartFilter(value);
-              }
-            }}
-            defaultValue={data.depositWithdraw.filter}
-          />
-          <DepositWithdrowChart
-            data={data.depositWithdraw.data}
-            filter={data.depositWithdraw.filter}
-          />
-          {/* Top Matches and Activity Feed */}
-          {/* <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Top 5 Matches with Highest Bets</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {topMatches.map((match) => (
-                      <div
-                        key={match.id}
-                        className={`p-4 rounded-lg bg-gray-800 flex justify-between items-center`}
-                      >
-                        <div className="flex-1">
-                          <h4 className="font-medium">{match.teams}</h4>
-                          <div className="flex items-center mt-1 text-sm text-gray-500">
-                            <span className="flex items-center">
-                              <i className="fa-solid fa-users mr-1"></i>{" "}
-                              {match.bettors.toLocaleString()} bettors
-                            </span>
-                            <span className="mx-2">•</span>
-                            <span>{match.date}</span>
-                          </div>
-                        </div>
-                        <div className="text-lg font-bold text-green-500">
-                          {match.betAmount}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card className={`bg-gray-900 border-gray-800`}>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <CardTitle>Live Activity Feed</CardTitle>
-                  <Badge
-                    variant="outline"
-                    className="bg-green-500/10 text-green-500 border-green-500/20"
+      {/* Cashflow Charts + Top Played Casino Games */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0c1220] border border-[#1e293b] px-3.5 py-2 rounded-[3px]">
+          <span className="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <i className="fa-solid fa-chart-column text-amber-400" />
+            CASHIER &amp; P&amp;L ANALYTICS
+          </span>
+          <div className="flex items-center gap-1 bg-[#070b14] p-0.5 border border-[#1e293b] rounded-[2px]">
+            {[
+              { id: "7days", label: "7 DAYS" },
+              { id: "lastMonth", label: "30 DAYS" },
+              { id: "all", label: "ALL TIME" },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setPaymentChartFilter(f.id)}
+                className={`px-2.5 py-1 text-[10px] font-mono font-bold rounded-[2px] cursor-pointer ${
+                  paymentChartFilter === f.id
+                    ? "bg-amber-500 text-black"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <DepositWithdrowChart
+          data={data.depositWithdraw.data}
+          filter={data.depositWithdraw.filter}
+        />
+      </div>
+
+      {/* Bottom 3-Column Live iGaming Feeds: Live Bet Ticker | Top Games | Live Cashier Queue */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        {/* 1. Live Casino Bet Ticker (5 cols) */}
+        <div className="lg:col-span-5 bg-[#0c1220] border border-[#1e293b] rounded-[3px] flex flex-col">
+          <div className="px-3.5 py-2.5 border-b border-[#1e293b] flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+              <span className="text-xs font-mono font-extrabold uppercase tracking-wider text-white">
+                LIVE CASINO BET TICKER
+              </span>
+            </div>
+            <Link
+              href="/bet-history"
+              className="text-[11px] font-mono text-amber-400 hover:underline"
+            >
+              All Bets →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#1e293b] bg-[#070b14] text-[10px] font-mono uppercase text-slate-400">
+                  <th className="py-2 px-3">Player</th>
+                  <th className="py-2 px-2">Game</th>
+                  <th className="py-2 px-2 text-right">Stake</th>
+                  <th className="py-2 px-3 text-right">Win / Result</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1e293b]/60 text-xs font-mono">
+                {recentBets.map((b) => (
+                  <tr
+                    key={b.id}
+                    className="hover:bg-[#131c2e]/60 transition-colors"
                   >
-                    <span className="mr-1 h-2 w-2 rounded-full bg-green-500 animate-pulse inline-block"></span>{" "}
-                    Live
-                  </Badge>
-                </CardHeader>
-                <CardContent>
-                  <ScrollArea className="h-[340px] pr-4">
-                    <div className="space-y-4">
-                      {activityFeed.map((activity) => (
-                        <div
-                          key={activity.id}
-                          className={`p-3 rounded-lg bg-gray-800`}
-                        >
-                          <div className="flex items-start">
-                            <Avatar className="h-8 w-8 mr-3">
-                              <AvatarFallback className="bg-blue-500">
-                                {activity.user
-                                  .split(" ")
-                                  .map((n) => n[0])
-                                  .join("")}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1">
-                              <div className="flex justify-between items-start">
-                                <p>
-                                  <span className="font-medium">
-                                    {activity.user}
-                                  </span>{" "}
-                                  {activity.action}
-                                </p>
-                                <span className="text-xs text-gray-500">
-                                  {activity.time}
-                                </span>
-                              </div>
-                              <p className="text-sm text-gray-500 mt-1">
-                                {activity.details}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </ScrollArea>
-                </CardContent>
-              </Card>
-            </div> */}
-          {/* Recent Transactions */}
-          {/* <Card className={`bg-gray-900 border-gray-800`}>
-              <CardHeader className="flex flex-row items-center justify-between">
-                <CardTitle>Recent Transactions</CardTitle>
-                <div className="flex items-center space-x-2">
-                  <Input
-                    placeholder="Search transactions..."
-                    className={`w-64 h-9 bg-gray-800 border-gray-700`}
-                  />
-                  <Select>
-                    <SelectTrigger
-                      className={`w-[180px] h-9 bg-gray-800 border-gray-700`}
-                    >
-                      <SelectValue placeholder="All Transactions" />
-                    </SelectTrigger>
-                    <SelectContent className={"bg-gray-800 border-gray-700"}>
-                      <SelectItem value="all">All Transactions</SelectItem>
-                      <SelectItem value="deposit">Deposits</SelectItem>
-                      <SelectItem value="withdrawal">Withdrawals</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableHeader>
-                    <TableRow className={"border-gray-800"}>
-                      <TableHead>Transaction ID</TableHead>
-                      <TableHead>User</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Date/Time</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {recentTransactions.map((transaction) => (
-                      <TableRow
-                        key={transaction.id}
-                        className={"border-gray-800"}
+                    <td className="py-2 px-3">
+                      <Link
+                        href={`/users/${b.userId}`}
+                        className="text-blue-400 hover:underline font-bold block truncate max-w-[105px]"
                       >
-                        <TableCell className="font-medium">
-                          {transaction.id}
-                        </TableCell>
-                        <TableCell>{transaction.user}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              transaction.type === "Deposit"
-                                ? "bg-green-500/10 text-green-500 border-green-500/20"
-                                : "bg-blue-500/10 text-blue-500 border-blue-500/20"
-                            }
-                          >
-                            {transaction.type === "Deposit" ? (
-                              <i className="fa-solid fa-arrow-down mr-1"></i>
-                            ) : (
-                              <i className="fa-solid fa-arrow-up mr-1"></i>
-                            )}
-                            {transaction.type}
-                          </Badge>
-                        </TableCell>
-                        <TableCell
-                          className={
-                            transaction.type === "Deposit"
-                              ? "text-green-500 font-medium"
-                              : "text-blue-500 font-medium"
-                          }
-                        >
-                          {transaction.amount}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              transaction.status === "Completed"
-                                ? "bg-green-500/10 text-green-500 border-green-500/20"
-                                : transaction.status === "Pending"
-                                ? "bg-yellow-500/10 text-yellow-500 border-yellow-500/20"
-                                : "bg-red-500/10 text-red-500 border-red-500/20"
-                            }
-                          >
-                            {transaction.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{transaction.date}</TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                className="h-8 w-8 p-0 !rounded-button whitespace-nowrap"
-                              >
-                                <i className="fa-solid fa-ellipsis-vertical"></i>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="end"
-                              className={"bg-gray-800 border-gray-700"}
-                            >
-                              <DropdownMenuItem className="cursor-pointer">
-                                <i className="fa-solid fa-eye mr-2"></i> View
-                                Details
-                              </DropdownMenuItem>
-                              <DropdownMenuItem className="cursor-pointer">
-                                <i className="fa-solid fa-pen-to-square mr-2"></i>{" "}
-                                Edit
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem className="cursor-pointer text-red-500">
-                                <i className="fa-solid fa-ban mr-2"></i> Cancel
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <div className="flex items-center justify-between mt-4">
-                  <div className="text-sm text-gray-500">
-                    Showing <span className="font-medium">1</span> to{" "}
-                    <span className="font-medium">7</span> of{" "}
-                    <span className="font-medium">100</span> transactions
+                        {b.playerPhone}
+                      </Link>
+                      <span className="text-[10px] text-slate-500">
+                        {moment(b.createdAt).format("hh:mm:ss A")}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2">
+                      <span className="text-white font-semibold truncate block max-w-[120px]">
+                        {b.gameName}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2 text-right text-amber-300 font-bold">
+                      {fmtTk(b.betAmount)}
+                    </td>
+                    <td className="py-2 px-3 text-right">
+                      <span
+                        className={`px-1.5 py-0.5 rounded-[2px] text-[10px] font-bold border ${
+                          b.winAmount > b.betAmount
+                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                            : "bg-rose-500/15 text-rose-400 border-rose-500/30"
+                        }`}
+                      >
+                        {b.winAmount > 0 ? `+${fmtTk(b.winAmount)}` : "LOSS"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+                {recentBets.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-8 text-center text-slate-500 text-xs"
+                    >
+                      No casino bets recorded yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 2. Top Played Casino Games by Turnover (3 cols) */}
+        <div className="lg:col-span-3 bg-[#0c1220] border border-[#1e293b] rounded-[3px] flex flex-col">
+          <div className="px-3.5 py-2.5 border-b border-[#1e293b] flex items-center justify-between">
+            <span className="text-xs font-mono font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+              <i className="fa-solid fa-fire text-amber-400" />
+              HOT GAMES P&amp;L
+            </span>
+            <span className="text-[10px] font-mono text-slate-400">
+              BY TURNOVER
+            </span>
+          </div>
+          <div className="p-3 space-y-2.5 flex-1">
+            {topGames.map((g, idx) => (
+              <div
+                key={`${g.gameUid}-${idx}`}
+                className="p-2.5 bg-[#070b14] border border-[#1e293b] rounded-[3px] flex items-center justify-between gap-2"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-4 h-4 rounded-[2px] bg-amber-500/20 text-amber-400 text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <span className="text-xs font-bold text-white truncate">
+                      {g.gameName}
+                    </span>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className={`!rounded-button whitespace-nowrap bg-gray-800 border-gray-700`}
-                    >
-                      <i className="fa-solid fa-chevron-left mr-2"></i> Previous
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className={`!rounded-button whitespace-nowrap bg-gray-800 border-gray-700`}
-                    >
-                      Next <i className="fa-solid fa-chevron-right ml-2"></i>
-                    </Button>
+                  <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                    {g.rounds} rounds • Stake: {fmtTk(g.totalBet)}
                   </div>
                 </div>
-              </CardContent>
-            </Card> */}
+                <div className="text-right shrink-0 font-mono">
+                  <div
+                    className={`text-xs font-bold ${
+                      g.houseProfit >= 0 ? "text-emerald-400" : "text-rose-400"
+                    }`}
+                  >
+                    {g.houseProfit >= 0 ? "+" : ""}
+                    {fmtTk(g.houseProfit)}
+                  </div>
+                  <div className="text-[9px] text-slate-500 uppercase">
+                    House Net
+                  </div>
+                </div>
+              </div>
+            ))}
+            {topGames.length === 0 && (
+              <div className="py-8 text-center text-slate-500 text-xs font-mono">
+                No game rounds played yet.
+              </div>
+            )}
+          </div>
         </div>
-      )}
 
-      {(!data || isLoading) && (
-        <div className="flex w-full h-[85vh] justify-center items-center">
-          <CookieLoader />
+        {/* 3. Live Cashier Stream: Deposits & Withdrawals (4 cols) */}
+        <div className="lg:col-span-4 bg-[#0c1220] border border-[#1e293b] rounded-[3px] flex flex-col">
+          <div className="px-3.5 py-2.5 border-b border-[#1e293b] flex items-center justify-between">
+            <span className="text-xs font-mono font-extrabold uppercase tracking-wider text-white flex items-center gap-1.5">
+              <i className="fa-solid fa-money-bill-transfer text-emerald-400" />
+              RECENT CASHIER STREAM
+            </span>
+            <Link
+              href="/my-statement"
+              className="text-[11px] font-mono text-amber-400 hover:underline"
+            >
+              Statement →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#1e293b] bg-[#070b14] text-[10px] font-mono uppercase text-slate-400">
+                  <th className="py-2 px-3">Type / Player</th>
+                  <th className="py-2 px-2">TrxID</th>
+                  <th className="py-2 px-2 text-right">Amount</th>
+                  <th className="py-2 px-3 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1e293b]/60 text-xs font-mono">
+                {recentCashier.map((c) => (
+                  <tr
+                    key={`${c.type}-${c.id}`}
+                    className="hover:bg-[#131c2e]/60 transition-colors"
+                  >
+                    <td className="py-2 px-3">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`px-1 py-0.2 text-[9px] font-bold rounded-[2px] ${
+                            c.type === "DEPOSIT"
+                              ? "bg-emerald-500/20 text-emerald-400"
+                              : "bg-rose-500/20 text-rose-400"
+                          }`}
+                        >
+                          {c.type === "DEPOSIT" ? "DEP" : "WD"}
+                        </span>
+                        <Link
+                          href={`/users/${c.userId}`}
+                          className="text-white hover:text-amber-400 font-bold truncate max-w-[95px]"
+                        >
+                          {c.playerPhone}
+                        </Link>
+                      </div>
+                      <span className="text-[10px] text-slate-500">
+                        {moment(c.createdAt).fromNow()}
+                      </span>
+                    </td>
+                    <td className="py-2 px-2 text-[11px] text-slate-300 truncate max-w-[90px]">
+                      {c.trxId}
+                    </td>
+                    <td
+                      className={`py-2 px-2 text-right font-bold ${
+                        c.type === "DEPOSIT"
+                          ? "text-emerald-400"
+                          : "text-rose-400"
+                      }`}
+                    >
+                      {c.type === "DEPOSIT" ? "+" : "-"}
+                      {fmtTk(c.amount)}
+                    </td>
+                    <td className="py-2 px-3 text-right">
+                      <Badge
+                        className={`rounded-[2px] text-[9px] px-1.5 py-0 font-mono ${
+                          c.status === "APPROVED"
+                            ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
+                            : c.status === "REJECTED"
+                            ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
+                            : "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                        }`}
+                      >
+                        {c.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+                {recentCashier.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="py-8 text-center text-slate-500 text-xs"
+                    >
+                      No cashier transactions yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 };
+
 export default App;

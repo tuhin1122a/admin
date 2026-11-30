@@ -48,6 +48,60 @@ export type SubAdminDashboardInfo = {
   totalReturnedFromWithdraws?: number;
 };
 
+export type LivePulseStats = {
+  todayDeposits: number;
+  todayDepositsCount: number;
+  todayWithdraws: number;
+  todayWithdrawsCount: number;
+  todayNetCash: number;
+  pendingDepositsCount: number;
+  pendingDepositsAmount: number;
+  pendingWithdrawsCount: number;
+  pendingWithdrawsAmount: number;
+  liveInGameCount: number;
+  totalBetsTurnover: number;
+  totalPlayerWins: number;
+  houseGamingEdge: number;
+  totalRoundsPlayed: number;
+  todayBetsTurnover: number;
+  todayPlayerWins: number;
+  todayHouseEdge: number;
+};
+
+export type TopCasinoGameItem = {
+  gameName: string;
+  gameUid: string;
+  rounds: number;
+  totalBet: number;
+  totalWin: number;
+  houseProfit: number;
+};
+
+export type LiveBetTickerItem = {
+  id: string;
+  playerPhone: string;
+  playerId: string;
+  userId: string;
+  gameName: string;
+  betAmount: number;
+  winAmount: number;
+  status: string;
+  createdAt: string;
+};
+
+export type RecentCashierItem = {
+  id: string;
+  type: "DEPOSIT" | "WITHDRAW";
+  amount: number;
+  status: string;
+  method: string;
+  trxId: string;
+  playerPhone: string;
+  playerId: string;
+  userId: string;
+  createdAt: string;
+};
+
 export type DashboardOverviewResponse = {
   totalUsers: PeriodStats;
   activeUsers: PeriodStats;
@@ -59,6 +113,10 @@ export type DashboardOverviewResponse = {
   totalUserWalletBalance?: number;
   netAdminBalance?: PeriodStats;
   subAdminInfo?: SubAdminDashboardInfo | null;
+  livePulse?: LivePulseStats;
+  topGames?: TopCasinoGameItem[];
+  recentBets?: LiveBetTickerItem[];
+  recentCashier?: RecentCashierItem[];
   conversionRate: number;
   revenue: number;
   depositWithdraw: DepositsWithdrawalsStat;

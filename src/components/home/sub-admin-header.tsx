@@ -23,11 +23,11 @@ export default function SubAdminHeader({ info }: SubAdminHeaderProps) {
   };
 
   return (
-    <div className="mb-5 sm:mb-6 rounded-2xl border border-blue-500/20 bg-gradient-to-r from-blue-950/40 via-slate-900 to-indigo-950/40 p-3.5 sm:p-5 shadow-lg">
+    <div className="mb-4 rounded-[3px] border border-[#1e293b] border-l-4 border-l-amber-500 bg-[#0c1220] p-3.5 sm:p-4">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         {/* Left: Agent Info */}
-        <div className="flex items-start gap-3 sm:gap-3.5">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-blue-500/15 border border-blue-500/30 flex items-center justify-center text-blue-400 text-xl sm:text-2xl font-bold shrink-0">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-[3px] bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg font-bold shrink-0">
             <i className="fa-solid fa-user-tie"></i>
           </div>
           <div className="min-w-0 flex-1">
@@ -127,7 +127,7 @@ export default function SubAdminHeader({ info }: SubAdminHeaderProps) {
       </div>
 
       {/* Referral Link Bar */}
-      <div className="mt-3.5 pt-3.5 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-black/40 -mx-3.5 sm:-mx-5 -mb-3.5 sm:-mb-5 p-3 sm:p-4 rounded-b-2xl">
+      <div className="mt-3.5 pt-3 border-t border-[#1e293b] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-[#070b14] -mx-3.5 sm:-mx-4 -mb-3.5 sm:-mb-4 p-3 rounded-b-[3px]">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <span className="text-[11px] sm:text-xs font-semibold text-gray-300 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
             <i className="fa-solid fa-link text-blue-400"></i> Referral Link:

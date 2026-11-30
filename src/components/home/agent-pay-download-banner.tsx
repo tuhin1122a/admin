@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 
 export default function AgentPayDownloadBanner() {
   return (
-    <div className="mb-4 sm:mb-6 rounded-2xl border border-emerald-500/25 bg-gradient-to-r from-emerald-950/40 via-slate-900 to-cyan-950/40 p-3.5 sm:p-5 shadow-lg">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
-        <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xl sm:text-2xl shrink-0">
+    <div className="rounded-[3px] border border-[#1e293b] border-l-4 border-l-emerald-500 bg-[#0c1220] p-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-[3px] bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-lg shrink-0">
             <i className="fa-brands fa-android"></i>
           </div>
           <div className="min-w-0 flex-1">
