@@ -92,19 +92,28 @@ export interface BetHistoryItem {
 }
 
 export interface BonusBreakdown {
+  depositBonus?: number;
+  depositBonusCount?: number;
   dailyBonus: number;
   dailyBonusCount: number;
   referralBonus: number;
   referralBonusCount: number;
+  missionBonus?: number;
+  missionBonusCount?: number;
   spinBonus: number;
   spinBonusCount: number;
+  appDownloadBonus?: number;
+  appDownloadBonusCount?: number;
   totalBonuses: number;
 }
 
 export interface BalanceAudit {
   currentBalance: number;
+  turnOver?: number;
   totalDeposits: number;
   totalWithdraws: number;
+  manualAdded?: number;
+  manualDeducted?: number;
   totalBonuses: number;
   totalBet: number;
   totalWin: number;
@@ -112,6 +121,24 @@ export interface BalanceAudit {
   netGamingResult: number;
   estimatedInflow: number;
   estimatedOutflow: number;
+}
+
+export interface BoundWithdrawalCard {
+  id: string;
+  walletNumber: string;
+  cardNumber: string;
+  paymentWalletId: string;
+  walletName: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface ReferredPlayerItem {
+  id: string;
+  playerId: string;
+  phone: string;
+  name: string;
+  createdAt: string;
 }
 
 export interface GameSessionItem {
@@ -133,13 +160,38 @@ export interface GameSessionItem {
 
 export interface FetchUserOutput {
   success: boolean;
-  user: Prisma.UserGetPayload<{ include: { wallet: true } }>;
+  currentRole?: "ADMIN" | "SUBADMIN" | string;
+  user: Prisma.UserGetPayload<{ include: { wallet: true } }> & {
+    subAdmin?: {
+      id: string;
+      name: string;
+      agentCode: string | null;
+      phone: string | null;
+    } | null;
+  };
+  referrer?: {
+    id: string;
+    playerId: string;
+    phone: string;
+    name: string;
+  } | null;
+  referredUsers?: ReferredPlayerItem[];
+  boundCards?: {
+    hasTransactionPin: boolean;
+    ownerName: string | null;
+    cards: BoundWithdrawalCard[];
+  };
   financialOverview: {
     totalDeposits: number;
     totalWithdraws: number;
     lastDeposits: number;
+    lastDepositAt?: string | null;
     lastWithdraws: number;
+    lastWithdrawAt?: string | null;
     approvedDepositsCount: number;
+    approvedWithdrawsCount?: number;
+    pendingDepositsCount?: number;
+    pendingWithdrawsCount?: number;
   };
   bettingStatistics: {
     totalBet: number;

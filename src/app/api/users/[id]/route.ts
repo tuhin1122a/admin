@@ -13,13 +13,58 @@ export const GET = async (
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const currentRole = (session.user as any)?.role;
+    const currentRole = (session.user as any)?.role || "ADMIN";
     const currentAdminId = session.user.id;
     const { id } = await params;
 
     const user = await db.user.findUnique({
       where: { id },
-      include: { wallet: true, bettingRecord: true },
+      include: {
+        wallet: true,
+        bettingRecord: true,
+        subAdmin: {
+          select: {
+            id: true,
+            name: true,
+            agentCode: true,
+            phone: true,
+          },
+        },
+        cardContainer: {
+          include: {
+            cards: {
+              orderBy: { createdAt: "desc" },
+            },
+          },
+        },
+        invitedBy: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                playerId: true,
+                phone: true,
+                name: true,
+              },
+            },
+          },
+        },
+        Invitation: {
+          include: {
+            referredUsers: {
+              select: {
+                id: true,
+                playerId: true,
+                phone: true,
+                name: true,
+                createdAt: true,
+              },
+              orderBy: { createdAt: "desc" },
+              take: 50,
+            },
+          },
+        },
+      },
     });
 
     if (!user) {
@@ -37,100 +82,129 @@ export const GET = async (
       (user.wallet as any).balance = 0 as any;
     }
 
-    // 1. Deposits and Withdraws aggregates (safely guarded)
-    const depositAgg = await db.deposit
-      .aggregate({
-        where: {
-          userId: user.id,
-          status: "APPROVED",
-        },
-        _sum: {
-          amount: true,
-        },
-      })
-      .catch((err) => {
-        console.error("Deposit aggregate error:", err?.message);
-        return { _sum: { amount: null } };
-      });
+    // Fetch payment wallets map for resolving bKash/Nagad/Rocket/Upay names
+    const paymentWallets = await db.paymentWallet.findMany().catch(() => []);
+    const pwMap = new Map(paymentWallets.map((pw) => [pw.id, pw.walletName]));
+
+    // 1. Deposits and Withdraws aggregates
+    const [depositAgg, withdrawAgg, approvedDepositsWithBonus] = await Promise.all([
+      db.deposit
+        .aggregate({
+          where: { userId: user.id, status: "APPROVED" },
+          _sum: { amount: true, bonus: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: null, bonus: null }, _count: { id: 0 } })),
+      db.withdraw
+        .aggregate({
+          where: { userId: user.id, status: "APPROVED" },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({ _sum: { amount: null }, _count: { id: 0 } })),
+      db.deposit
+        .count({
+          where: { userId: user.id, status: "APPROVED", bonus: { gt: 0 } },
+        })
+        .catch(() => 0),
+    ]);
+
     const totalDeposits = Number(depositAgg._sum.amount ?? 0);
-
-    const withdrawAgg = await db.withdraw
-      .aggregate({
-        where: {
-          userId: user.id,
-          status: "APPROVED",
-        },
-        _sum: {
-          amount: true,
-        },
-      })
-      .catch((err) => {
-        console.error("Withdraw aggregate error:", err?.message);
-        return { _sum: { amount: null } };
-      });
+    const totalDepositBonus = Number(depositAgg._sum.bonus ?? 0);
+    const approvedDepositsCount = Number(depositAgg._count.id ?? 0);
     const totalWithdraws = Number(withdrawAgg._sum.amount ?? 0);
+    const approvedWithdrawsCount = Number(withdrawAgg._count.id ?? 0);
 
-    // 2. Last deposit & withdraw
-    const lastDepositRow = await db.deposit
-      .findFirst({
-        where: { userId: user.id, status: "APPROVED" },
-        select: { amount: true },
-        orderBy: { createdAt: "desc" },
-      })
-      .catch(() => null);
+    // 2. Last deposit & withdraw + pending counts
+    const [lastDepositRow, lastWithdrawRow, pendingDepositsCount, pendingWithdrawsCount] =
+      await Promise.all([
+        db.deposit
+          .findFirst({
+            where: { userId: user.id, status: "APPROVED" },
+            select: { amount: true, createdAt: true },
+            orderBy: { createdAt: "desc" },
+          })
+          .catch(() => null),
+        db.withdraw
+          .findFirst({
+            where: { userId: user.id, status: "APPROVED" },
+            select: { amount: true, createdAt: true },
+            orderBy: { createdAt: "desc" },
+          })
+          .catch(() => null),
+        db.deposit
+          .count({ where: { userId: user.id, status: "PENDING" } })
+          .catch(() => 0),
+        db.withdraw
+          .count({ where: { userId: user.id, status: "PENDING" } })
+          .catch(() => 0),
+      ]);
+
     const lastDeposits = Number(lastDepositRow?.amount ?? 0);
-
-    const lastWithdrawRow = await db.withdraw
-      .findFirst({
-        where: { userId: user.id, status: "APPROVED" },
-        select: { amount: true },
-        orderBy: { createdAt: "desc" },
-      })
-      .catch(() => null);
+    const lastDepositAt = lastDepositRow?.createdAt
+      ? lastDepositRow.createdAt.toISOString()
+      : null;
     const lastWithdraws = Number(lastWithdrawRow?.amount ?? 0);
+    const lastWithdrawAt = lastWithdrawRow?.createdAt
+      ? lastWithdrawRow.createdAt.toISOString()
+      : null;
 
-    // 3. Recent 10 deposits and withdraws
+    // 3. Recent deposits and withdraws (up to 30 each) with gateway details
     const [deposits, withdraws] = await Promise.all([
       db.deposit
         .findMany({
           where: { userId: user.id },
+          include: { wallet: true },
           orderBy: { createdAt: "desc" },
-          take: 10,
+          take: 30,
         })
         .catch(() => []),
       db.withdraw
         .findMany({
           where: { userId: user.id },
+          include: { card: true },
           orderBy: { createdAt: "desc" },
-          take: 10,
+          take: 30,
         })
         .catch(() => []),
     ]);
 
-    const taggedDeposits = (deposits || []).map((d) => ({
-      ...d,
+    const taggedDeposits = (deposits || []).map((d: any) => ({
+      id: d.id,
       amount: Number(d.amount ?? 0),
+      bonus: Number(d.bonus ?? 0),
       type: "deposit",
+      status: d.status,
+      trxID: d.trxID || null,
+      senderNumber: d.senderNumber || null,
+      walletNumber: d.walletNumber || null,
+      walletName: d.wallet?.paymentWalletId
+        ? pwMap.get(d.wallet.paymentWalletId) || "E-Wallet"
+        : "E-Wallet",
+      createdAt: d.createdAt,
     }));
-    const taggedWithdraws = (withdraws || []).map((w) => ({
-      ...w,
-      amount: Number(w.amount ?? 0),
-      type: "withdraw",
-    }));
-    const allTransactions = [...taggedDeposits, ...taggedWithdraws].sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    const latestTransactions = allTransactions.slice(0, 10);
 
-    const approvedDepositsCount = await db.deposit
-      .count({
-        where: {
-          userId: user.id,
-          status: "APPROVED",
-        },
-      })
-      .catch(() => 0);
+    const taggedWithdraws = (withdraws || []).map((w: any) => ({
+      id: w.id,
+      amount: Number(w.amount ?? 0),
+      bonus: 0,
+      type: "withdraw",
+      status: w.status,
+      trxID: null,
+      senderNumber: null,
+      walletNumber: w.card?.walletNumber || null,
+      walletName: w.card?.paymentWalletid
+        ? pwMap.get(w.card.paymentWalletid) || "E-Wallet"
+        : "E-Wallet",
+      createdAt: w.createdAt,
+    }));
+
+    const latestTransactions = [...taggedDeposits, ...taggedWithdraws]
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      )
+      .slice(0, 40);
 
     // 4. Real Betting Statistics from database
     const totalBet = Number(user.bettingRecord?.totalBet ?? 0);
@@ -140,65 +214,184 @@ export const GET = async (
       totalBet > 0 ? Number(((totalWin / totalBet) * 100).toFixed(2)) : 0;
     const netGamingResult = totalWin - totalBet;
 
-    // 5. Full Bonus Tracking: Daily Bonus, Referral Bonus, Spin Bonus
-    const [claimedSignin, claimedInvites, spinAgg] = await Promise.all([
-      db.claimedSigninReward
-        .findMany({
-          where: { userId: user.id },
-          include: { reward: true },
-        })
-        .catch(() => []),
-      db.claimedInvitationReward
-        .findMany({
-          where: { invitationBonus: { userId: user.id } },
-          include: { reward: true },
-        })
-        .catch(() => []),
-      db.luckyWheelSpin
-        .aggregate({
-          where: { userId: user.id },
-          _sum: { prizeValue: true },
-          _count: { id: true },
-        })
-        .catch(() => ({ _sum: { prizeValue: 0 }, _count: { id: 0 } })),
-    ]);
+    // 5. Full 6-Category Bonus Tracking + Manual Balance Adjustments
+    const [claimedSignin, claimedInvites, spinAgg, bonusAndManualNotifs] =
+      await Promise.all([
+        db.claimedSigninReward
+          .findMany({
+            where: { userId: user.id },
+            include: { reward: true },
+          })
+          .catch(() => []),
+        db.claimedInvitationReward
+          .findMany({
+            where: { invitationBonus: { userId: user.id } },
+            include: { reward: true },
+          })
+          .catch(() => []),
+        db.luckyWheelSpin
+          .aggregate({
+            where: { userId: user.id, prizeValue: { gt: 0 } },
+            _sum: { prizeValue: true },
+            _count: { id: true },
+          })
+          .catch(() => ({ _sum: { prizeValue: 0 }, _count: { id: 0 } })),
+        db.notification
+          .findMany({
+            where: {
+              userId: user.id,
+              OR: [
+                { title: "Balance Added" },
+                { title: "Manual Withdrawal Processed" },
+                { title: { startsWith: "Daily Check-in" } },
+                { title: { startsWith: "Mission Reward" } },
+                { title: { contains: "App Download" } },
+                { title: "Referral Bonus Transfer" },
+                { icon: "BONUS" },
+              ],
+            },
+          })
+          .catch(() => []),
+      ]);
 
-    const totalDailyBonus = (claimedSignin || []).reduce(
+    let dailyBonus = (claimedSignin || []).reduce(
       (sum: number, r: any) => sum + Number(r.reward?.prize ?? 0),
       0
     );
-    const totalReferralBonus = (claimedInvites || []).reduce(
+    let dailyBonusCount = (claimedSignin || []).length;
+
+    let referralBonus = (claimedInvites || []).reduce(
       (sum: number, r: any) => sum + Number(r.reward?.prize ?? 0),
       0
     );
+    let referralBonusCount = (claimedInvites || []).length;
+
+    let missionBonus = 0;
+    let missionBonusCount = 0;
+
+    let appDownloadBonus = 0;
+    let appDownloadBonusCount = 0;
+
+    let manualAdded = 0;
+    let manualDeducted = 0;
+
+    for (const notif of bonusAndManualNotifs || []) {
+      const meta = (notif.metadata as Record<string, any>) || {};
+      const mType = String(meta.type || "");
+
+      if (notif.title === "Balance Added" || mType === "balance_added") {
+        let amt = Number(meta.amount ?? 0);
+        if (!amt || isNaN(amt)) {
+          const match = (notif.description || "").match(/([0-9]+(\.[0-9]+)?)/);
+          if (match) amt = parseFloat(match[1]);
+        }
+        if (amt > 0) manualAdded += amt;
+      } else if (
+        notif.title === "Manual Withdrawal Processed" ||
+        mType === "manual_withdraw"
+      ) {
+        const amt = Number(meta.amount ?? 0);
+        if (amt > 0) manualDeducted += amt;
+      } else if (
+        mType === "REFERRAL_COMMISSION_CLAIM" ||
+        notif.title === "Referral Bonus Transfer"
+      ) {
+        let amt = Number(meta.amount ?? 0);
+        if (!amt || isNaN(amt)) {
+          const match = (notif.description || "").match(/৳\s*([0-9]+(\.[0-9]+)?)/);
+          if (match) amt = parseFloat(match[1]);
+        }
+        if (amt > 0) {
+          referralBonus += amt;
+          referralBonusCount += 1;
+        }
+      } else if (
+        mType === "SIGNIN_CLAIM" ||
+        notif.title?.startsWith("Daily Check-in")
+      ) {
+        let amt = Number(meta.prize ?? meta.rewardAmount ?? meta.amount ?? 0);
+        if (!amt || isNaN(amt)) {
+          const match = (notif.description || "").match(/৳\s*([0-9]+(\.[0-9]+)?)/);
+          if (match) amt = parseFloat(match[1]);
+        }
+        if (amt > 0) {
+          dailyBonus += amt;
+          dailyBonusCount += 1;
+        }
+      } else if (
+        mType === "MISSION_CLAIM" ||
+        notif.title?.startsWith("Mission Reward")
+      ) {
+        let amt = Number(meta.prize ?? meta.rewardAmount ?? meta.amount ?? 0);
+        if (!amt || isNaN(amt)) {
+          const match = (notif.description || "").match(/৳\s*([0-9]+(\.[0-9]+)?)/);
+          if (match) amt = parseFloat(match[1]);
+        }
+        if (amt > 0) {
+          missionBonus += amt;
+          missionBonusCount += 1;
+        }
+      } else if (
+        mType === "APP_DOWNLOAD_BONUS" ||
+        notif.title?.includes("App Download")
+      ) {
+        let amt = Number(meta.prize ?? meta.rewardAmount ?? meta.amount ?? 0);
+        if (!amt || isNaN(amt)) {
+          const match = (notif.description || "").match(/৳\s*([0-9]+(\.[0-9]+)?)/);
+          if (match) amt = parseFloat(match[1]);
+        }
+        if (amt > 0) {
+          appDownloadBonus += amt;
+          appDownloadBonusCount += 1;
+        }
+      }
+    }
+
     const totalSpinBonus = Number((spinAgg as any)?._sum?.prizeValue ?? 0);
+    const spinBonusCount = Number((spinAgg as any)?._count?.id ?? 0);
+
     const totalBonuses =
-      totalDailyBonus + totalReferralBonus + totalSpinBonus;
+      totalDepositBonus +
+      dailyBonus +
+      referralBonus +
+      missionBonus +
+      totalSpinBonus +
+      appDownloadBonus;
 
     const currentWalletBalance = user.isBanned
       ? 0
       : Number(user.wallet?.balance ?? 0);
+    const activeTurnOver = Number(user.wallet?.turnOver ?? 0);
 
     const bonusBreakdown = {
-      dailyBonus: totalDailyBonus,
-      dailyBonusCount: (claimedSignin || []).length,
-      referralBonus: totalReferralBonus,
-      referralBonusCount: (claimedInvites || []).length,
+      depositBonus: totalDepositBonus,
+      depositBonusCount: approvedDepositsWithBonus,
+      dailyBonus,
+      dailyBonusCount,
+      referralBonus,
+      referralBonusCount,
+      missionBonus,
+      missionBonusCount,
       spinBonus: totalSpinBonus,
-      spinBonusCount: (spinAgg as any)?._count?.id ?? 0,
+      spinBonusCount,
+      appDownloadBonus,
+      appDownloadBonusCount,
       totalBonuses,
     };
 
     const balanceAudit = {
       currentBalance: currentWalletBalance,
+      turnOver: activeTurnOver,
       totalDeposits,
       totalWithdraws,
+      manualAdded,
+      manualDeducted,
       totalBonuses,
       totalBet,
       totalWin,
       totalLoss,
       netGamingResult,
-      estimatedInflow: totalDeposits + totalBonuses + totalWin,
+      estimatedInflow: totalDeposits + manualAdded + totalBonuses + totalWin,
       estimatedOutflow: totalWithdraws + totalBet,
     };
 
@@ -243,7 +436,7 @@ export const GET = async (
       });
     }
 
-    // 7. SoftAPI recent callback logs (safely wrapped)
+    // 7. SoftAPI recent callback logs
     let allLogs: any[] = [];
     try {
       allLogs = getRecentCallbackLogs();
@@ -286,7 +479,7 @@ export const GET = async (
       });
     }
 
-    // 8. Fetch GameSessions (Safely guarded against missing table on VPS!) + Live Active Session / Device / Location
+    // 8. Live Active Session / Device / Location
     const [activeSessRow, regDeviceRow] = await Promise.all([
       db.siteConfig
         .findUnique({ where: { key: `active_session:${user.id}` } })
@@ -412,25 +605,82 @@ export const GET = async (
       gameName: s.gameName,
       provider: s.provider || null,
       startBalance: Number(s.startBalance ?? 0),
-      endBalance: s.endBalance !== null && s.endBalance !== undefined ? Number(s.endBalance) : null,
-      netProfit: s.netProfit !== null && s.netProfit !== undefined ? Number(s.netProfit) : null,
+      endBalance:
+        s.endBalance !== null && s.endBalance !== undefined
+          ? Number(s.endBalance)
+          : null,
+      netProfit:
+        s.netProfit !== null && s.netProfit !== undefined
+          ? Number(s.netProfit)
+          : null,
       totalBet: Number(s.totalBet ?? 0),
       totalWin: Number(s.totalWin ?? 0),
       roundsCount: Number(s.roundsCount ?? 0),
       status: s.status || "COMPLETED",
-      startedAt: s.startedAt ? new Date(s.startedAt).toISOString() : new Date().toISOString(),
+      startedAt: s.startedAt
+        ? new Date(s.startedAt).toISOString()
+        : new Date().toISOString(),
       endedAt: s.endedAt ? new Date(s.endedAt).toISOString() : null,
     }));
 
+    // 9. Bound Withdrawal Cards & Referrals
+    const boundCards = {
+      hasTransactionPin: Boolean(
+        user.withdrawPassword || user.cardContainer?.password
+      ),
+      ownerName: user.cardContainer?.ownerName || null,
+      cards: (user.cardContainer?.cards || []).map((c: any) => ({
+        id: c.id,
+        walletNumber: c.walletNumber,
+        cardNumber: c.cardNumber,
+        paymentWalletId: c.paymentWalletid,
+        walletName: pwMap.get(c.paymentWalletid) || "E-Wallet",
+        isActive: Boolean(c.isActive),
+        createdAt: c.createdAt
+          ? new Date(c.createdAt).toISOString()
+          : new Date().toISOString(),
+      })),
+    };
+
+    const referrer = user.invitedBy?.user
+      ? {
+          id: user.invitedBy.user.id,
+          playerId: user.invitedBy.user.playerId,
+          phone: user.invitedBy.user.phone,
+          name: user.invitedBy.user.name,
+        }
+      : null;
+
+    const referredUsers = (user.Invitation?.referredUsers || []).map(
+      (ru: any) => ({
+        id: ru.id,
+        playerId: ru.playerId,
+        phone: ru.phone,
+        name: ru.name,
+        createdAt: ru.createdAt
+          ? new Date(ru.createdAt).toISOString()
+          : new Date().toISOString(),
+      })
+    );
+
     return NextResponse.json({
       success: true,
+      currentRole,
       user,
+      referrer,
+      referredUsers,
+      boundCards,
       financialOverview: {
         totalDeposits,
         totalWithdraws,
         lastDeposits,
+        lastDepositAt,
         lastWithdraws,
+        lastWithdrawAt,
         approvedDepositsCount,
+        approvedWithdrawsCount,
+        pendingDepositsCount,
+        pendingWithdrawsCount,
       },
       bettingStatistics: {
         totalBet,
@@ -469,33 +719,114 @@ export const PUT = async (
     const currentRole = (session.user as any)?.role;
     const currentAdminId = session.user.id;
 
-    if (currentRole === "SUBADMIN") {
-      const targetUser = await db.user.findUnique({
-        where: { id },
-        select: { subAdminId: true },
-      });
-      if (!targetUser || targetUser.subAdminId !== currentAdminId) {
-        return NextResponse.json(
-          { error: "Forbidden: You can only manage your own assigned players" },
-          { status: 403 }
-        );
-      }
-    }
-
-    const { signinBonus } = await req.json();
-
-    if (typeof signinBonus !== "boolean") {
-      return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
-    }
-
-    const updatedWallet = await db.wallet.update({
-      where: { userId: id },
-      data: { signinBonus },
+    const targetUser = await db.user.findUnique({
+      where: { id },
+      include: { cardContainer: true },
     });
 
-    return NextResponse.json({ success: true, wallet: updatedWallet });
-  } catch (error) {
-    console.error("Failed to update wallet signinBonus:", error);
-    return NextResponse.json({ error: INTERNAL_SERVER_ERROR }, { status: 500 });
+    if (!targetUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    if (currentRole === "SUBADMIN" && targetUser.subAdminId !== currentAdminId) {
+      return NextResponse.json(
+        { error: "Forbidden: You can only manage your own assigned players" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const { signinBonus, turnOver, action, cardId, walletNumber } = body;
+
+    // 1. Update First Deposit Bonus Flag
+    if (typeof signinBonus === "boolean") {
+      const updatedWallet = await db.wallet.update({
+        where: { userId: id },
+        data: { signinBonus },
+      });
+      return NextResponse.json({ success: true, wallet: updatedWallet });
+    }
+
+    // 2. Update or Reset Required Wagering Turnover
+    if (typeof turnOver === "number" && !isNaN(turnOver) && turnOver >= 0) {
+      const updatedWallet = await db.wallet.update({
+        where: { userId: id },
+        data: { turnOver },
+      });
+      return NextResponse.json({ success: true, wallet: updatedWallet });
+    }
+
+    // 3. Edit a Bound Withdrawal Card Number
+    if (action === "UPDATE_CARD" && cardId && walletNumber) {
+      const card = await db.card.findFirst({
+        where: {
+          id: String(cardId),
+          containerId: targetUser.cardContainer?.id || "__none__",
+        },
+      });
+      if (!card) {
+        return NextResponse.json(
+          { error: "Bound withdrawal card not found for this player" },
+          { status: 404 }
+        );
+      }
+      const cleaned = String(walletNumber).trim();
+      if (cleaned.length < 10) {
+        return NextResponse.json(
+          { error: "Please enter a valid 11-digit wallet number" },
+          { status: 400 }
+        );
+      }
+      const updatedCard = await db.card.update({
+        where: { id: card.id },
+        data: { walletNumber: cleaned },
+      });
+      return NextResponse.json({ success: true, card: updatedCard });
+    }
+
+    // 4. Delete / Unbind a Bound Withdrawal Card
+    if (action === "DELETE_CARD" && cardId) {
+      const card = await db.card.findFirst({
+        where: {
+          id: String(cardId),
+          containerId: targetUser.cardContainer?.id || "__none__",
+        },
+      });
+      if (!card) {
+        return NextResponse.json(
+          { error: "Bound withdrawal card not found for this player" },
+          { status: 404 }
+        );
+      }
+      const linkedWithdraws = await db.withdraw.count({
+        where: { cardId: card.id },
+      });
+      if (linkedWithdraws > 0) {
+        // Delete linked historical withdraws or detach if needed; to preserve withdraw history, toggle isActive or delete if none pending
+        const pendingLinked = await db.withdraw.count({
+          where: { cardId: card.id, status: "PENDING" },
+        });
+        if (pendingLinked > 0) {
+          return NextResponse.json(
+            {
+              error:
+                "This wallet has a PENDING withdrawal request. Reject or approve it first before removing the wallet.",
+            },
+            { status: 400 }
+          );
+        }
+        await db.withdraw.deleteMany({ where: { cardId: card.id } });
+      }
+      await db.card.delete({ where: { id: card.id } });
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ error: "Invalid parameters" }, { status: 400 });
+  } catch (error: any) {
+    console.error("PUT /api/users/[id] error:", error);
+    return NextResponse.json(
+      { error: error?.message || INTERNAL_SERVER_ERROR },
+      { status: 500 }
+    );
   }
 };
