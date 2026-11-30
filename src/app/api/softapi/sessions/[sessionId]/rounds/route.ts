@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { getRecentCallbackLogs, toNumericUserId } from "@/lib/softapi";
 
@@ -25,6 +26,20 @@ export async function GET(
         { success: false, message: "Game session not found" },
         { status: 404 }
       );
+    }
+
+    const authSession = await auth();
+    if (!authSession?.user) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+    if ((authSession.user as any)?.role === "SUBADMIN") {
+      const owner = await db.user.findUnique({
+        where: { id: session.userId },
+        select: { subAdminId: true },
+      });
+      if (!owner || owner.subAdminId !== authSession.user.id) {
+        return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
+      }
     }
 
     // Define time window for this specific session with a small +/- 2 minute safety margin

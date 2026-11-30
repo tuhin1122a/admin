@@ -616,7 +616,13 @@ export const GET = async (
       totalBet: Number(s.totalBet ?? 0),
       totalWin: Number(s.totalWin ?? 0),
       roundsCount: Number(s.roundsCount ?? 0),
-      status: s.status || "COMPLETED",
+      // A session with no new rounds for 15+ minutes is effectively finished
+      status:
+        (s.status || "COMPLETED") === "ACTIVE" &&
+        s.updatedAt &&
+        new Date(s.updatedAt).getTime() < Date.now() - 15 * 60 * 1000
+          ? "COMPLETED"
+          : s.status || "COMPLETED",
       startedAt: s.startedAt
         ? new Date(s.startedAt).toISOString()
         : new Date().toISOString(),
