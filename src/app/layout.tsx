@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import StoreProvider from "./StoreProvider";
 import { Toaster } from "@/components/ui/sonner";
@@ -8,21 +8,24 @@ import AppLayout from "@/components/apy-layout";
 import { SessionProvider } from "next-auth/react";
 import { findCurrentUser } from "@/lib/admin";
 import Login from "@/components/login";
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+
+const jakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-jakarta-sans",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
 });
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "RK444 Admin",
-  description: "RK444 Admin Panel",
+  description: "RK444 Operator Backoffice",
   icons: {
     icon: "/favicon.png",
     shortcut: "/favicon.png",
@@ -44,19 +47,16 @@ export default async function RootLayout({
   const admin = await findCurrentUser().catch(() => null);
   const session = await auth().catch(() => null);
   return (
-    <html lang="en">
+    <html lang="en" className={`${jakartaSans.variable} ${jetbrainsMono.variable}`}>
       <head>
         <link
           rel="stylesheet"
           href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
-          integrity="sha512-..."
           crossOrigin="anonymous"
           referrerPolicy="no-referrer"
         />
       </head>
-      <body
-        className={`${geistSans.variable} font-no ${geistMono.variable} antialiased dark bg-background text-foreground`}
-      >
+      <body className="font-sans antialiased dark bg-background text-foreground tracking-[-0.01em]">
         <SessionProvider session={session}>
           <StoreProvider>
             {admin && <AppLayout>{children}</AppLayout>}
