@@ -269,9 +269,39 @@
   width: 6px;
 }
 .scrollbar-sm::-webkit-scrollbar-thumb {
-  background: #18181b;
-  border-radius: 9999px;
+  background: #1e293b;
+  border-radius: 2px;
 }
 .scrollbar-sm::-webkit-scrollbar-track {
-  background: #27272a;
+  background: #070b14;
+}
+
+/* Unified Sharp iGaming Operator Backoffice Theme Overrides */
+.rounded-3xl,
+.rounded-2xl,
+.rounded-xl,
+.rounded-lg,
+.rounded-md,
+.\!rounded-button {
+  border-radius: 3px !important;
+}
+
+.bg-gray-900,
+.bg-gray-900\/90,
+.bg-gray-900\/80,
+.bg-gray-900\/70 {
+  background-color: #0c1220 !important;
+}
+
+.bg-gray-950,
+.bg-gray-950\/80,
+.bg-gray-950\/70,
+.bg-gray-950\/60 {
+  background-color: #070b14 !important;
+}
+
+.border-gray-800,
+.border-gray-800\/80,
+.border-gray-700 {
+  border-color: #1e293b !important;
 }

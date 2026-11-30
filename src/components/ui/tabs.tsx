@@ -26,7 +26,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "bg-gray-600 text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-lg p-[3px]",
+        "bg-[#070b14] border border-[#1e293b] text-slate-400 inline-flex h-9 w-fit items-center justify-center rounded-[3px] p-0.5",
         className
       )}
       {...props}
@@ -42,7 +42,7 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        "data-[state=active]:!bg-primary dark:data-[state=active]:text-foreground focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 text-foreground dark:text-muted-foreground inline-flex h-[calc(100%-1px)] min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden text-ellipsis rounded-md border border-transparent px-1.5 sm:px-2 py-1 text-xs sm:text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-[state=active]:!bg-amber-500 data-[state=active]:!text-black data-[state=active]:font-bold text-slate-300 hover:text-white inline-flex h-[calc(100%-1px)] min-w-0 flex-1 items-center justify-center gap-1 sm:gap-1.5 overflow-hidden text-ellipsis rounded-[2px] border border-transparent px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}
