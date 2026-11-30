@@ -1,6 +1,7 @@
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 import { WithdrawApprovalInput } from "@/type/payment";
 import { DepositStatus, Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
@@ -76,7 +77,11 @@ export async function GET(req: Request) {
   }
 
   try {
-    const paymentWallets = await db.paymentWallet.findMany({ where: {} });
+    const rawPaymentWallets = await db.paymentWallet.findMany({ where: {} });
+    const paymentWallets = rawPaymentWallets.map((pw) => ({
+      ...pw,
+      walletLogo: getOfficialWalletLogo(pw.walletName, pw.walletLogo),
+    }));
     const totalWithdrawsCount = await db.withdraw.count({
       where,
     });

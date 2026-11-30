@@ -43,6 +43,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { fmtTk, SubAdminItem } from "./types";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 
 interface SubAgentSelfWalletViewProps {
   myAgent?: SubAdminItem;
@@ -255,7 +256,16 @@ export default function SubAgentSelfWalletView({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs">{pm.provider}</Badge>
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-6 rounded-[2px] bg-white p-0.5 flex items-center justify-center shrink-0">
+                      <img
+                        src={getOfficialWalletLogo(pm.provider)}
+                        alt={pm.provider}
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs">{pm.provider}</Badge>
+                  </div>
                   <span className="text-[11px] text-gray-400">{pm.type}</span>
                 </div>
                 <div className="flex items-center justify-between mt-2">

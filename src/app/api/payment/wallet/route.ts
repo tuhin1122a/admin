@@ -1,5 +1,6 @@
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 import { WalletCreateInput, WalletUpdateInput } from "@/type/payment";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -113,7 +114,7 @@ export const POST = async (req: NextRequest) => {
     if (!resolvedPaymentWallet) {
       resolvedPaymentWallet = await db.paymentWallet.create({
         data: {
-          walletLogo: walletLogo || "",
+          walletLogo: getOfficialWalletLogo(walletName, walletLogo),
           walletName: walletName.trim(),
           walletType: walletType || "EWALLET",
         },
@@ -208,7 +209,11 @@ export const GET = async (req: NextRequest) => {
       if (user?.subAdminId) targetSubAdminId = user.subAdminId;
     }
 
-    const paymentWallets = await db.paymentWallet.findMany();
+    const rawPaymentWallets = await db.paymentWallet.findMany();
+    const paymentWallets = rawPaymentWallets.map((pw) => ({
+      ...pw,
+      walletLogo: getOfficialWalletLogo(pw.walletName, pw.walletLogo),
+    }));
 
     // Build deduplicated preset templates for quick gateway creation
     const seenTemplateKeys = new Set<string>();

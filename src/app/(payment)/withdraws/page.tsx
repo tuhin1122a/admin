@@ -50,6 +50,7 @@ import { toast } from "sonner";
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { ManualWithdrawModal } from "@/components/user/ManualWithdrawModal";
 import { PaymentSummaryCards } from "@/components/payment/PaymentSummaryCards";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 
 const Withdraws: React.FC = () => {
   const [filter, setFilter] = useState({
@@ -195,15 +196,20 @@ const Withdraws: React.FC = () => {
                   <TableCell>{withdraw.user.playerId}</TableCell>
                   <TableCell>৳{+withdraw.amount}</TableCell>
                   <TableCell>
-                    <div className="flex items-center capitalize">
-                      <Image
-                        src={withdraw.card.paymentWallet.walletLogo}
-                        alt={withdraw.card.paymentWallet.walletName}
-                        width={50}
-                        height={50}
-                        className="mr-2"
-                      />
-                      {withdraw.card.paymentWallet.walletName}
+                    <div className="flex items-center gap-2 capitalize">
+                      <div className="w-10 h-7 rounded-[3px] bg-white p-1 flex items-center justify-center shrink-0">
+                        <img
+                          src={getOfficialWalletLogo(
+                            withdraw.card.paymentWallet.walletName,
+                            withdraw.card.paymentWallet.walletLogo
+                          )}
+                          alt={withdraw.card.paymentWallet.walletName}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <span className="font-semibold">
+                        {withdraw.card.paymentWallet.walletName}
+                      </span>
                     </div>
                   </TableCell>
                   <TableCell>{moment(withdraw.createdAt).calendar()}</TableCell>

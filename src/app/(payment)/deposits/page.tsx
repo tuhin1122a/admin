@@ -49,6 +49,7 @@ import { TableSkeletonLoader } from "@/components/loaders/table-loader";
 import { toast } from "sonner";
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { PaymentSummaryCards } from "@/components/payment/PaymentSummaryCards";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 
 const Deposits: React.FC = () => {
   const [filter, setFilter] = useState({
@@ -199,15 +200,20 @@ const Deposits: React.FC = () => {
                   <TableCell>{deposit.user.playerId}</TableCell>
                   <TableCell>৳{+deposit.amount}</TableCell>
                   <TableCell>
-                    <div className="flex items-center capitalize">
-                      <Image
-                        src={deposit.wallet.paymentWallet.walletLogo}
-                        alt={deposit.wallet.paymentWallet.walletName}
-                        width={50}
-                        height={50}
-                        className="mr-2"
-                      />
-                      {deposit.wallet.paymentWallet.walletName}
+                    <div className="flex items-center gap-2 capitalize">
+                      <div className="w-10 h-7 rounded-[3px] bg-white p-1 flex items-center justify-center shrink-0">
+                        <img
+                          src={getOfficialWalletLogo(
+                            deposit.wallet.paymentWallet.walletName,
+                            deposit.wallet.paymentWallet.walletLogo
+                          )}
+                          alt={deposit.wallet.paymentWallet.walletName}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <span className="font-semibold">
+                        {deposit.wallet.paymentWallet.walletName}
+                      </span>
                     </div>
                   </TableCell>
                   <TableCell>{moment(deposit.createdAt).calendar()}</TableCell>

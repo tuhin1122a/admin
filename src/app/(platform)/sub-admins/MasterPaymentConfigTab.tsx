@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Trash2 } from "lucide-react";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 
 interface MasterPaymentConfigTabProps {
   paymentMethods: any[];
@@ -219,16 +220,25 @@ export default function MasterPaymentConfigTab({
                 key={pm.id}
                 className="p-3 rounded-lg bg-gray-950 border border-gray-800 flex items-center justify-between"
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-xs">
-                      {pm.provider}
-                    </Badge>
-                    <span className="font-mono font-bold text-white text-sm">
-                      {pm.number}
-                    </span>
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-8 rounded-[3px] bg-white p-1 flex items-center justify-center shrink-0">
+                    <img
+                      src={getOfficialWalletLogo(pm.provider)}
+                      alt={pm.provider}
+                      className="w-full h-full object-contain"
+                    />
                   </div>
-                  <span className="text-[11px] text-gray-400">{pm.type}</span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-xs">
+                        {pm.provider}
+                      </Badge>
+                      <span className="font-mono font-bold text-white text-sm">
+                        {pm.number}
+                      </span>
+                    </div>
+                    <span className="text-[11px] text-gray-400">{pm.type}</span>
+                  </div>
                 </div>
                 <Button
                   size="sm"

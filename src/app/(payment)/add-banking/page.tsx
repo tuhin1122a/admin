@@ -30,6 +30,7 @@ import CookieLoader from "@/components/loaders/cookie-loader";
 import { ExtenedDepositWallet } from "@/type/payment";
 import { PaymentWalletType } from "@prisma/client";
 import { Badge } from "@/components/ui/badge";
+import { getOfficialWalletLogo } from "@/lib/walletLogos";
 import CreateGatewayModal from "./create-gateway-modal";
 import UpdateGatewayModal from "./update-gateway-modal";
 import { toast } from "sonner";
@@ -177,17 +178,16 @@ const BankingContent = () => {
             {data.map((gateway) => (
               <TableRow key={gateway.id}>
                 <TableCell>
-                  {gateway.paymentWallet?.walletLogo ? (
+                  <div className="w-11 h-8 rounded-[3px] bg-white p-1 flex items-center justify-center border border-slate-700">
                     <img
-                      src={gateway.paymentWallet.walletLogo}
-                      alt={gateway.paymentWallet.walletName}
-                      className="w-10 h-10 object-contain rounded-md"
+                      src={getOfficialWalletLogo(
+                        gateway.paymentWallet?.walletName,
+                        gateway.paymentWallet?.walletLogo
+                      )}
+                      alt={gateway.paymentWallet?.walletName || "Gateway"}
+                      className="w-full h-full object-contain"
                     />
-                  ) : (
-                    <div className="w-10 h-10 rounded-md bg-gray-800 flex items-center justify-center text-xs font-bold">
-                      {gateway.paymentWallet?.walletName?.slice(0, 2) || "PM"}
-                    </div>
-                  )}
+                  </div>
                 </TableCell>
                 <TableCell className="font-medium capitalize">
                   {gateway.paymentWallet?.walletName || "Unknown"}
