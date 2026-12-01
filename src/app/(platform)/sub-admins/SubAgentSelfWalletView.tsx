@@ -3,7 +3,6 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import moment from "moment";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,26 +23,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  ArrowDownCircle,
-  ArrowUpCircle,
   Copy,
   CreditCard,
-  Gift,
   PlusCircle,
   RefreshCw,
   Settings,
-  Wallet,
 } from "lucide-react";
-import { fmtTk, SubAdminItem } from "./types";
 import { getOfficialWalletLogo } from "@/lib/walletLogos";
+import { SubAdminItem } from "./types";
+import { SubAgentWalletSummaryCards } from "./components/SubAgentWalletSummaryCards";
+import { SubAgentTopupHistoryTable } from "./components/SubAgentTopupHistoryTable";
 
 interface SubAgentSelfWalletViewProps {
   myAgent?: SubAdminItem;
@@ -62,13 +51,21 @@ export default function SubAgentSelfWalletView({
 }: SubAgentSelfWalletViewProps) {
   const bal = walletData?.balanceSummary;
   const myRequests: any[] = walletData?.topupRequests || [];
-  const breakdown = bal?.bonusBreakdown || {};
-  const defaultPkg = packages.find((p) => p.payAmount === 3000) || packages[0] || {};
+  const defaultPkg =
+    packages.find((p) => p.payAmount === 3000) || packages[0] || {};
 
-  const [selectedPkgId, setSelectedPkgId] = useState<string>(defaultPkg.id || "");
-  const [buyPayAmount, setBuyPayAmount] = useState<string>(String(defaultPkg.payAmount || 3000));
-  const [buyCreditAmount, setBuyCreditAmount] = useState<string>(String(defaultPkg.creditAmount || 10000));
-  const [buyMethodId, setBuyMethodId] = useState<string>(paymentMethods[0]?.id || "");
+  const [selectedPkgId, setSelectedPkgId] = useState<string>(
+    defaultPkg.id || ""
+  );
+  const [buyPayAmount, setBuyPayAmount] = useState<string>(
+    String(defaultPkg.payAmount || 3000)
+  );
+  const [buyCreditAmount, setBuyCreditAmount] = useState<string>(
+    String(defaultPkg.creditAmount || 10000)
+  );
+  const [buyMethodId, setBuyMethodId] = useState<string>(
+    paymentMethods[0]?.id || ""
+  );
   const [buySenderNumber, setBuySenderNumber] = useState("");
   const [buyTrxId, setBuyTrxId] = useState("");
   const [submittingTopup, setSubmittingTopup] = useState(false);
@@ -84,9 +81,13 @@ export default function SubAgentSelfWalletView({
 
   const handleSubAgentBuyBalance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMethod) return toast.error("Please select a Super Admin payment number");
+    if (!selectedMethod) {
+      return toast.error("Please select a Super Admin payment number");
+    }
     if (!buySenderNumber.trim() || !buyTrxId.trim()) {
-      return toast.error("Please enter your Sender Number and Transaction ID (TrxID)");
+      return toast.error(
+        "Please enter your Sender Number and Transaction ID (TrxID)"
+      );
     }
     try {
       setSubmittingTopup(true);
@@ -118,50 +119,6 @@ export default function SubAgentSelfWalletView({
     }
   };
 
-  const cards = [
-    {
-      title: "Available Credit Balance",
-      val: fmtTk(bal?.availableBalance),
-      sub: `Total Bought: ${fmtTk(bal?.allocatedCredit)}`,
-      color: "text-emerald-400",
-      border: "border-emerald-500/40",
-      icon: <Wallet className="w-4 h-4 text-emerald-400 shrink-0" />,
-    },
-    {
-      title: "Deducted for Deposits",
-      val: `-${fmtTk(bal?.totalDeductedForDeposits)}`,
-      sub: "Approved player deposits",
-      color: "text-rose-400",
-      border: "border-rose-500/30",
-      icon: <ArrowUpCircle className="w-4 h-4 text-rose-400 shrink-0" />,
-    },
-    {
-      title: "Deducted for Bonuses",
-      val: `-${fmtTk(bal?.totalAllPlayerBonuses)}`,
-      sub: "All player bonuses claimed",
-      color: "text-purple-400",
-      border: "border-purple-500/30",
-      icon: <Gift className="w-4 h-4 text-purple-400 shrink-0" />,
-    },
-    {
-      title: "Added from Withdraws",
-      val: `+${fmtTk(bal?.totalReturnedFromWithdraws)}`,
-      sub: "Player cashouts add back",
-      color: "text-sky-400",
-      border: "border-sky-500/30",
-      icon: <ArrowDownCircle className="w-4 h-4 text-sky-400 shrink-0" />,
-    },
-  ];
-
-  const bonusItems = [
-    ["Deposit Bonus", breakdown.depositBonus],
-    ["Daily Check-in", breakdown.dailyCheckinBonus],
-    ["Refer Bonus", breakdown.referralBonus],
-    ["Missions", breakdown.missionBonus],
-    ["Lucky Wheel", breakdown.luckyWheelBonus],
-    ["App Bonus", breakdown.appDownloadBonus],
-  ];
-
   return (
     <div className="space-y-6 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-gray-900 via-slate-900 to-emerald-950/40 p-5 rounded-xl border border-emerald-500/30">
@@ -178,62 +135,31 @@ export default function SubAgentSelfWalletView({
             My Agent Credit Balance &amp; Self Top-Up
           </h1>
           <p className="text-xs text-gray-400 mt-0.5">
-            Player deposits and all player bonuses deduct from your balance. Player withdrawals add back to your balance.
+            Player deposits and all player bonuses deduct from your balance.
+            Player withdrawals add back to your balance.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/bonus-missions">
-            <Button size="sm" className="bg-purple-600 hover:bg-purple-500 text-white font-semibold cursor-pointer">
+            <Button
+              size="sm"
+              className="bg-purple-600 hover:bg-purple-500 text-white font-semibold cursor-pointer"
+            >
               <Settings className="w-3.5 h-3.5 mr-1.5" /> Manage Player Bonuses
             </Button>
           </Link>
-          <Button variant="outline" size="sm" onClick={onRefresh} className="border-gray-700 bg-gray-900 text-white cursor-pointer">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRefresh}
+            className="border-gray-700 bg-gray-900 text-white cursor-pointer"
+          >
             <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Refresh
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {cards.map((c, i) => (
-          <Card key={i} className={`bg-gray-900/90 ${c.border} shadow-md`}>
-            <CardHeader className="p-3 sm:p-4 pb-1">
-              <CardDescription className="text-[11px] sm:text-xs text-gray-300 font-semibold flex items-center justify-between">
-                <span className="truncate">{c.title}</span>
-                {c.icon}
-              </CardDescription>
-              <CardTitle className={`text-base sm:text-2xl font-extrabold font-mono truncate ${c.color}`}>
-                {c.val}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-3 sm:p-4 pt-0">
-              <p className="text-[10px] sm:text-xs text-gray-400 truncate">{c.sub}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="bg-gray-900/80 border-purple-500/30">
-        <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="text-xs font-bold text-purple-300 flex items-center gap-1.5">
-              <Gift className="w-4 h-4 text-purple-400" />
-              <span>Your Players&apos; Bonus Deductions Breakdown (Total: -{fmtTk(bal?.totalAllPlayerBonuses)})</span>
-            </div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono text-gray-300">
-              {bonusItems.map(([label, val]) => (
-                <span key={String(label)}>
-                  {label}: <strong className="text-white">{fmtTk(Number(val || 0))}</strong>
-                </span>
-              ))}
-            </div>
-          </div>
-          <Link href="/bonus-missions" className="shrink-0">
-            <Button size="sm" variant="outline" className="border-purple-500/40 text-purple-300 hover:bg-purple-500/10 text-xs cursor-pointer">
-              Configure / Turn Off Bonuses
-            </Button>
-          </Link>
-        </CardContent>
-      </Card>
+      <SubAgentWalletSummaryCards bal={bal} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <Card className="bg-gray-900/90 border-gray-800">
@@ -243,7 +169,8 @@ export default function SubAgentSelfWalletView({
               <span>Super Admin Payment Numbers</span>
             </CardTitle>
             <CardDescription className="text-xs text-gray-400">
-              Send money to any number below and submit the TrxID to buy credit balance.
+              Send money to any number below and submit the TrxID to buy credit
+              balance.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -252,7 +179,9 @@ export default function SubAgentSelfWalletView({
                 key={pm.id}
                 onClick={() => setBuyMethodId(pm.id)}
                 className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                  buyMethodId === pm.id ? "bg-emerald-500/15 border-emerald-500/50" : "bg-gray-950 border-gray-800"
+                  buyMethodId === pm.id
+                    ? "bg-emerald-500/15 border-emerald-500/50"
+                    : "bg-gray-950 border-gray-800"
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -264,19 +193,26 @@ export default function SubAgentSelfWalletView({
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs">{pm.provider}</Badge>
+                    <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs">
+                      {pm.provider}
+                    </Badge>
                   </div>
                   <span className="text-[11px] text-gray-400">{pm.type}</span>
                 </div>
                 <div className="flex items-center justify-between mt-2">
-                  <span className="text-base font-bold font-mono text-white">{pm.number}</span>
+                  <span className="text-base font-bold font-mono text-white">
+                    {pm.number}
+                  </span>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleCopyText(pm.number, `Copied ${pm.provider}: ${pm.number}`);
+                      handleCopyText(
+                        pm.number,
+                        `Copied ${pm.provider}: ${pm.number}`
+                      );
                     }}
                     className="h-7 px-2 text-xs text-emerald-400"
                   >
@@ -287,14 +223,21 @@ export default function SubAgentSelfWalletView({
             ))}
             {myAgent && (
               <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-500/30 space-y-1.5 mt-4">
-                <div className="text-xs font-semibold text-blue-300">Your Player Registration Link:</div>
+                <div className="text-xs font-semibold text-blue-300">
+                  Your Player Registration Link:
+                </div>
                 <div className="text-[11px] font-mono text-white bg-gray-950 p-2 rounded border border-gray-800 truncate">
                   {myAgent.referralLink}
                 </div>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => handleCopyText(myAgent.referralLink, "Referral link copied!")}
+                  onClick={() =>
+                    handleCopyText(
+                      myAgent.referralLink,
+                      "Referral link copied!"
+                    )
+                  }
                   className="w-full h-8 text-xs bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
                 >
                   Copy Referral Link
@@ -306,9 +249,12 @@ export default function SubAgentSelfWalletView({
 
         <Card className="lg:col-span-2 bg-gray-900/90 border-gray-800">
           <CardHeader>
-            <CardTitle className="text-base sm:text-lg text-white">Buy Agent Credit Balance (Self Top-Up)</CardTitle>
+            <CardTitle className="text-base sm:text-lg text-white">
+              Buy Agent Credit Balance (Self Top-Up)
+            </CardTitle>
             <CardDescription className="text-xs text-gray-400">
-              Select a package (e.g. Pay ৳3,000 → Get ৳10,000 Credit Balance) and submit your TrxID.
+              Select a package (e.g. Pay ৳3,000 → Get ৳10,000 Credit Balance)
+              and submit your TrxID.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -324,10 +270,14 @@ export default function SubAgentSelfWalletView({
                       setBuyCreditAmount(String(pkg.creditAmount));
                     }}
                     className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      selectedPkgId === pkg.id ? "bg-emerald-500/20 border-emerald-500 text-white" : "bg-gray-950 border-gray-800 text-gray-300"
+                      selectedPkgId === pkg.id
+                        ? "bg-emerald-500/20 border-emerald-500 text-white"
+                        : "bg-gray-950 border-gray-800 text-gray-300"
                     }`}
                   >
-                    <div className="text-[10px] text-amber-300 font-semibold uppercase">{pkg.label || "Package"}</div>
+                    <div className="text-[10px] text-amber-300 font-semibold uppercase">
+                      {pkg.label || "Package"}
+                    </div>
                     <div className="text-sm font-extrabold text-emerald-400 font-mono mt-0.5">
                       Get ৳{Number(pkg.creditAmount).toLocaleString()}
                     </div>
@@ -340,18 +290,34 @@ export default function SubAgentSelfWalletView({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <Label className="text-xs text-gray-300">Amount You Paid (BDT ৳)</Label>
-                  <Input type="number" value={buyPayAmount} onChange={(e) => setBuyPayAmount(e.target.value)} className="mt-1 bg-gray-950 border-gray-800 font-mono text-amber-300 font-bold" />
+                  <Label className="text-xs text-gray-300">
+                    Amount You Paid (BDT ৳)
+                  </Label>
+                  <Input
+                    type="number"
+                    value={buyPayAmount}
+                    onChange={(e) => setBuyPayAmount(e.target.value)}
+                    className="mt-1 bg-gray-950 border-gray-800 font-mono text-amber-300 font-bold"
+                  />
                 </div>
                 <div>
-                  <Label className="text-xs text-gray-300">Credit Balance to Receive (BDT ৳)</Label>
-                  <Input type="number" value={buyCreditAmount} onChange={(e) => setBuyCreditAmount(e.target.value)} className="mt-1 bg-gray-950 border-gray-800 font-mono text-emerald-400 font-bold" />
+                  <Label className="text-xs text-gray-300">
+                    Credit Balance to Receive (BDT ৳)
+                  </Label>
+                  <Input
+                    type="number"
+                    value={buyCreditAmount}
+                    onChange={(e) => setBuyCreditAmount(e.target.value)}
+                    className="mt-1 bg-gray-950 border-gray-800 font-mono text-emerald-400 font-bold"
+                  />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <Label className="text-xs text-gray-300">Super Admin Number *</Label>
+                  <Label className="text-xs text-gray-300">
+                    Super Admin Number *
+                  </Label>
                   <Select value={buyMethodId} onValueChange={setBuyMethodId}>
                     <SelectTrigger className="mt-1 bg-gray-950 border-gray-800 text-xs">
                       <SelectValue placeholder="Select number" />
@@ -366,68 +332,49 @@ export default function SubAgentSelfWalletView({
                   </Select>
                 </div>
                 <div>
-                  <Label className="text-xs text-gray-300">Your Sender Number *</Label>
-                  <Input required placeholder="017XXXXXXXX" value={buySenderNumber} onChange={(e) => setBuySenderNumber(e.target.value)} className="mt-1 bg-gray-950 border-gray-800 font-mono" />
+                  <Label className="text-xs text-gray-300">
+                    Your Sender Number *
+                  </Label>
+                  <Input
+                    required
+                    placeholder="017XXXXXXXX"
+                    value={buySenderNumber}
+                    onChange={(e) => setBuySenderNumber(e.target.value)}
+                    className="mt-1 bg-gray-950 border-gray-800 font-mono"
+                  />
                 </div>
                 <div>
-                  <Label className="text-xs text-gray-300">Transaction ID (TrxID) *</Label>
-                  <Input required placeholder="e.g. BDL8X92K1M" value={buyTrxId} onChange={(e) => setBuyTrxId(e.target.value.toUpperCase())} className="mt-1 bg-gray-950 border-gray-800 font-mono uppercase" />
+                  <Label className="text-xs text-gray-300">
+                    Transaction ID (TrxID) *
+                  </Label>
+                  <Input
+                    required
+                    placeholder="e.g. BDL8X92K1M"
+                    value={buyTrxId}
+                    onChange={(e) => setBuyTrxId(e.target.value.toUpperCase())}
+                    className="mt-1 bg-gray-950 border-gray-800 font-mono uppercase"
+                  />
                 </div>
               </div>
 
-              <Button type="submit" disabled={submittingTopup || paymentMethods.length === 0} className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer">
+              <Button
+                type="submit"
+                disabled={submittingTopup || paymentMethods.length === 0}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+              >
                 <PlusCircle className="w-4 h-4 mr-1.5" />
-                {submittingTopup ? "Submitting..." : `Submit Top-Up Request (Get ৳${Number(buyCreditAmount || 0).toLocaleString()})`}
+                {submittingTopup
+                  ? "Submitting..."
+                  : `Submit Top-Up Request (Get ৳${Number(
+                      buyCreditAmount || 0
+                    ).toLocaleString()})`}
               </Button>
             </form>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="bg-gray-900/90 border-gray-800">
-        <CardHeader>
-          <CardTitle className="text-base text-white">My Balance Purchase &amp; Top-Up History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto border border-gray-800 rounded-xl bg-gray-950/60">
-            <Table>
-              <TableHeader className="bg-gray-900/90">
-                <TableRow className="border-gray-800">
-                  <TableHead>Date</TableHead>
-                  <TableHead>Paid Cash → Credit Balance</TableHead>
-                  <TableHead>Gateway &amp; Receiver</TableHead>
-                  <TableHead>Sender &amp; TrxID</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {myRequests.map((r) => (
-                  <TableRow key={r.id} className="border-gray-800/80">
-                    <TableCell className="text-xs text-gray-400 font-mono">{moment(r.createdAt).format("DD MMM YYYY, hh:mm A")}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      <span className="text-amber-300">Paid: {fmtTk(r.payAmount)}</span> → <strong className="text-emerald-400">Credit: {fmtTk(r.creditAmount)}</strong>
-                    </TableCell>
-                    <TableCell className="text-xs text-gray-300 font-mono">{r.paymentMethod} • {r.receiverNumber}</TableCell>
-                    <TableCell className="text-xs font-mono">
-                      <span className="text-white">{r.senderNumber}</span> • <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/30 font-mono text-[10px]">{r.trxId}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={r.status === "APPROVED" ? "bg-emerald-500/20 text-emerald-400" : r.status === "REJECTED" ? "bg-rose-500/20 text-rose-400" : "bg-amber-500/20 text-amber-300"}>
-                        {r.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {myRequests.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-gray-500 text-xs">No balance top-up requests submitted yet.</TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+      <SubAgentTopupHistoryTable requests={myRequests} />
     </div>
   );
 }
