@@ -90,16 +90,23 @@ export function UserCashierTab({ data }: { data: FetchUserOutput }) {
                 return (
                   <tr key={`${t.type}-${t.id}`} className="border-b border-slate-800/70 hover:bg-[#111a2e]">
                     <td className="px-4 py-2">
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] border ${
-                          isDep
-                            ? "border-emerald-500/30 text-emerald-400 bg-emerald-500/10"
-                            : "border-sky-500/30 text-sky-400 bg-sky-500/10"
-                        }`}
-                      >
-                        <i className={`fa-solid ${isDep ? "fa-arrow-down" : "fa-arrow-up"} mr-1`}></i>
-                        {isDep ? "DEPOSIT" : "WITHDRAW"}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-[2px] border ${
+                            isDep
+                              ? "border-emerald-500/30 text-emerald-400 bg-emerald-500/10"
+                              : "border-sky-500/30 text-sky-400 bg-sky-500/10"
+                          }`}
+                        >
+                          <i className={`fa-solid ${isDep ? "fa-arrow-down" : "fa-arrow-up"} mr-1`}></i>
+                          {isDep ? "DEPOSIT" : "WITHDRAW"}
+                        </span>
+                        {t.isManual && (
+                          <span className="text-[9px] font-mono font-bold px-1 py-0.5 rounded-[2px] border border-amber-500/40 bg-amber-500/15 text-amber-300">
+                            MANUAL
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">

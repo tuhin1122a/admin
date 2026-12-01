@@ -116,15 +116,21 @@ export function UserOverviewTab({ data, onRefetch, onOpenManualWithdraw }: Props
   ];
 
   const reconcile = [
-    { label: "Approved Deposits", value: a?.totalDeposits, sign: "+", color: "text-emerald-400" },
+    { label: "Gateway Deposits", value: a?.totalDeposits, sign: "+", color: "text-emerald-400" },
     { label: "Manual Added", value: a?.manualAdded, sign: "+", color: "text-emerald-300" },
     { label: "Bonuses Given", value: a?.totalBonuses, sign: "+", color: "text-purple-400" },
-    { label: "Approved Withdraws", value: a?.totalWithdraws, sign: "-", color: "text-rose-400" },
-    { label: "Manual Deducted", value: a?.manualDeducted, sign: "-", color: "text-rose-300" },
+    { label: "Gateway Withdraws", value: a?.totalWithdraws, sign: "-", color: "text-rose-400" },
+    { label: "Manual Withdraw", value: a?.manualDeducted, sign: "-", color: "text-rose-300" },
     { label: "Total Bets", value: a?.totalBet, sign: "", color: "text-amber-400" },
     { label: "Total Wins", value: a?.totalWin, sign: "", color: "text-sky-400" },
-    { label: "Player Net Loss", value: a?.totalLoss, sign: "", color: "text-red-400" },
+    { label: "Casino Net Loss", value: a?.totalLoss, sign: "", color: "text-red-400" },
   ];
+
+  const totalFundsIn =
+    Number(a?.totalDeposits ?? 0) +
+    Number(a?.manualAdded ?? 0) +
+    Number(a?.totalBonuses ?? 0);
+  const topGames = (data.gameBreakdown || []).slice(0, 4);
 
   return (
     <div className="space-y-4">
@@ -150,6 +156,62 @@ export function UserOverviewTab({ data, onRefetch, onOpenManualWithdraw }: Props
               <p className="text-[10px] text-slate-500 mt-0.5">{c.hint}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Source of Funds & Where It Went (Money Trail) */}
+      <section className="rounded-[3px] border border-[#1e293b] bg-[#0c1220] p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-[#1e293b]">
+          <div>
+            <h3 className="text-sm font-bold uppercase tracking-wider text-white">
+              Money Trail: Source of Funds &amp; Where It Went
+            </h3>
+            <p className="text-[11px] text-slate-500">
+              Tracks Gateway Deposits, Manual Adds, and any Bonus Funds into each game
+            </p>
+          </div>
+          <span className="text-xs font-mono px-2 py-1 rounded-[2px] bg-sky-500/15 text-sky-300 border border-sky-500/30">
+            TOTAL PLAYABLE FUNDS: ৳ {fmt(totalFundsIn)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs font-mono">
+          <div className="p-3 rounded-[2px] bg-[#070b14] border border-slate-800 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              1. Funds Credited To Player
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-slate-200">
+              <span className="text-emerald-400">Gateway Dep: ৳{fmt(a?.totalDeposits)}</span>
+              <span className="text-slate-600">+</span>
+              <span className="text-emerald-300">Manual Add: ৳{fmt(a?.manualAdded)}</span>
+              <span className="text-slate-600">+</span>
+              <span className="text-purple-300">Bonuses: ৳{fmt(a?.totalBonuses)}</span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-[2px] bg-[#070b14] border border-slate-800 space-y-1.5">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              2. Top Games Played (Win / Loss)
+            </div>
+            {topGames.length === 0 ? (
+              <div className="text-slate-500">No casino games played yet.</div>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {topGames.map((g) => (
+                  <span
+                    key={g.gameUid}
+                    className={`px-2 py-0.5 rounded-[2px] border text-[11px] ${
+                      g.playerNet < 0
+                        ? "border-rose-500/30 bg-rose-500/10 text-rose-300"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    }`}
+                  >
+                    {g.gameName}: {g.playerNet >= 0 ? "+" : ""}৳{fmt(g.playerNet)}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 

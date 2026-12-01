@@ -2,6 +2,7 @@ import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { getSubAgentBalanceSummary } from "@/lib/subAgentWallet";
+import { getManualWithdrawIds } from "@/lib/manualAdjustments";
 import {
   getBdtMonthRange,
   getBdtTodayStart,
@@ -77,14 +78,19 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    const manualWithdrawIds = await getManualWithdrawIds({
+      subAdminId: isSubAdmin ? currentAdminId : null,
+    });
+
     // Role-based scoping: sub-admin only sees their own players and their financial traffic
     const baseUserWhere: any = isSubAdmin ? { subAdminId: currentAdminId } : {};
     const baseDepositWhere: any = isSubAdmin
       ? { user: { subAdminId: currentAdminId } }
       : {};
-    const baseWithdrawWhere: any = isSubAdmin
-      ? { user: { subAdminId: currentAdminId } }
-      : {};
+    const baseWithdrawWhere: any = {
+      ...(isSubAdmin ? { user: { subAdminId: currentAdminId } } : {}),
+      ...(manualWithdrawIds.length > 0 ? { id: { notIn: manualWithdrawIds } } : {}),
+    };
 
     const { searchParams } = new URL(req.url);
 
@@ -769,6 +775,11 @@ export async function GET(req: NextRequest) {
           JOIN "User" u ON w."userId" = u."id"
           WHERE w."status" = 'APPROVED'
             AND w."createdAt" >= ${ledgerStart}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Notification" n
+              WHERE (n."title" = 'Manual Withdrawal Processed' OR n."metadata"->>'type' = 'manual_withdraw')
+                AND n."metadata"->>'withdrawId' = w."id"
+            )
             ${subAdminFilterSql}
           GROUP BY 1
         `

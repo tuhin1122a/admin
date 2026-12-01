@@ -141,6 +141,19 @@ export interface ReferredPlayerItem {
   createdAt: string;
 }
 
+export interface GameBreakdownItem {
+  gameUid: string;
+  gameName: string;
+  provider: string | null;
+  rounds: number;
+  winRounds: number;
+  lossRounds: number;
+  totalBet: number;
+  totalWin: number;
+  playerNet: number; // totalWin - totalBet
+  lastPlayedAt: string;
+}
+
 export interface GameSessionItem {
   id: string;
   userId: string;
@@ -201,6 +214,7 @@ export interface FetchUserOutput {
   };
   bonusBreakdown?: BonusBreakdown;
   balanceAudit?: BalanceAudit;
+  gameBreakdown?: GameBreakdownItem[];
   gameSessions?: GameSessionItem[];
   gameStatus?: {
     isPlaying: boolean;

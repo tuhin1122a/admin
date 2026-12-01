@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { INTERNAL_SERVER_ERROR } from "@/error";
 import { db } from "@/lib/db";
+import { getManualWithdrawIds } from "@/lib/manualAdjustments";
 import { getRecentCallbackLogs, toNumericUserId } from "@/lib/softapi";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -82,11 +83,17 @@ export const GET = async (
       (user.wallet as any).balance = 0 as any;
     }
 
-    // Fetch payment wallets map for resolving bKash/Nagad/Rocket/Upay names
-    const paymentWallets = await db.paymentWallet.findMany().catch(() => []);
+    // Fetch payment wallets map & manual withdraw IDs (to separate manual payouts from gateway withdraws)
+    const [paymentWallets, manualWithdrawIds] = await Promise.all([
+      db.paymentWallet.findMany().catch(() => []),
+      getManualWithdrawIds({ userId: user.id }),
+    ]);
     const pwMap = new Map(paymentWallets.map((pw) => [pw.id, pw.walletName]));
+    const manualWithdrawIdSet = new Set(manualWithdrawIds);
+    const gatewayWithdrawExclude =
+      manualWithdrawIds.length > 0 ? { id: { notIn: manualWithdrawIds } } : {};
 
-    // 1. Deposits and Withdraws aggregates
+    // 1. Deposits and Withdraws aggregates (Gateway only; manual tracked separately)
     const [depositAgg, withdrawAgg, approvedDepositsWithBonus] = await Promise.all([
       db.deposit
         .aggregate({
@@ -97,7 +104,7 @@ export const GET = async (
         .catch(() => ({ _sum: { amount: null, bonus: null }, _count: { id: 0 } })),
       db.withdraw
         .aggregate({
-          where: { userId: user.id, status: "APPROVED" },
+          where: { userId: user.id, status: "APPROVED", ...gatewayWithdrawExclude },
           _sum: { amount: true },
           _count: { id: true },
         })
@@ -115,7 +122,7 @@ export const GET = async (
     const totalWithdraws = Number(withdrawAgg._sum.amount ?? 0);
     const approvedWithdrawsCount = Number(withdrawAgg._count.id ?? 0);
 
-    // 2. Last deposit & withdraw + pending counts
+    // 2. Last deposit & withdraw + pending counts (Gateway only)
     const [lastDepositRow, lastWithdrawRow, pendingDepositsCount, pendingWithdrawsCount] =
       await Promise.all([
         db.deposit
@@ -127,7 +134,7 @@ export const GET = async (
           .catch(() => null),
         db.withdraw
           .findFirst({
-            where: { userId: user.id, status: "APPROVED" },
+            where: { userId: user.id, status: "APPROVED", ...gatewayWithdrawExclude },
             select: { amount: true, createdAt: true },
             orderBy: { createdAt: "desc" },
           })
@@ -136,7 +143,7 @@ export const GET = async (
           .count({ where: { userId: user.id, status: "PENDING" } })
           .catch(() => 0),
         db.withdraw
-          .count({ where: { userId: user.id, status: "PENDING" } })
+          .count({ where: { userId: user.id, status: "PENDING", ...gatewayWithdrawExclude } })
           .catch(() => 0),
       ]);
 
@@ -189,6 +196,7 @@ export const GET = async (
       amount: Number(w.amount ?? 0),
       bonus: 0,
       type: "withdraw",
+      isManual: manualWithdrawIdSet.has(w.id),
       status: w.status,
       trxID: null,
       senderNumber: null,
@@ -669,6 +677,54 @@ export const GET = async (
       })
     );
 
+    // 10. Game-by-Game Win/Loss Breakdown (tracks where Deposit OR Bonus funds were won/lost)
+    const [gameAllGroups, gameWinGroups] = await Promise.all([
+      db.betHistory
+        .groupBy({
+          by: ["gameUid", "gameName"],
+          where: { userId: user.id },
+          _sum: { betAmount: true, winAmount: true },
+          _count: { id: true },
+          _max: { createdAt: true },
+          _min: { provider: true },
+        })
+        .catch(() => []),
+      db.betHistory
+        .groupBy({
+          by: ["gameUid"],
+          where: { userId: user.id, status: "WIN" },
+          _count: { id: true },
+        })
+        .catch(() => []),
+    ]);
+
+    const winCountByUid = new Map<string, number>(
+      (gameWinGroups as any[]).map((g) => [String(g.gameUid), Number(g._count?.id ?? 0)])
+    );
+
+    const gameBreakdown = (gameAllGroups as any[])
+      .map((g) => {
+        const rounds = Number(g._count?.id ?? 0);
+        const winRounds = winCountByUid.get(String(g.gameUid)) ?? 0;
+        const tBet = Number(g._sum?.betAmount ?? 0);
+        const tWin = Number(g._sum?.winAmount ?? 0);
+        return {
+          gameUid: String(g.gameUid),
+          gameName: String(g.gameName || `Game #${g.gameUid}`),
+          provider: g._min?.provider ? String(g._min.provider) : null,
+          rounds,
+          winRounds,
+          lossRounds: Math.max(0, rounds - winRounds),
+          totalBet: tBet,
+          totalWin: tWin,
+          playerNet: Number((tWin - tBet).toFixed(2)),
+          lastPlayedAt: g._max?.createdAt
+            ? new Date(g._max.createdAt).toISOString()
+            : new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => a.playerNet - b.playerNet); // Biggest losses first
+
     return NextResponse.json({
       success: true,
       currentRole,
@@ -696,6 +752,7 @@ export const GET = async (
       },
       bonusBreakdown,
       balanceAudit,
+      gameBreakdown,
       gameSessions,
       gameStatus,
       latestTransactions,

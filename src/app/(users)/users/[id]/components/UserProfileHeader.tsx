@@ -123,6 +123,12 @@ export function UserProfileHeader({
                   DIRECT MASTER PLAYER
                 </Badge>
               )}
+              {Number(financialOverview?.totalDeposits ?? 0) === 0 &&
+                Number(data.bonusBreakdown?.totalBonuses ?? 0) > 0 && (
+                  <Badge className="rounded-[2px] bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono">
+                    BONUS-ONLY PLAYER
+                  </Badge>
+                )}
             </div>
             <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-slate-400">
               <span
@@ -504,11 +510,11 @@ export function UserProfileHeader({
             </div>
           </div>
 
-          {/* 3. Total Approved Deposits */}
+          {/* 3. Total Gateway Deposits (excludes Manual Add) */}
           <div className="rounded-[3px] border border-[#1e293b] bg-[#0c1220] p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Total Deposits
+                Gateway Deposits
               </span>
               <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-[2px] border border-emerald-500/20">
                 {financialOverview?.approvedDepositsCount ?? 0} Approved
@@ -524,18 +530,16 @@ export function UserProfileHeader({
                 Last: <strong className="text-emerald-400 font-mono">৳{Number(financialOverview?.lastDeposits ?? 0).toLocaleString("en-IN")}</strong>
               </span>
               <span>
-                {financialOverview?.lastDepositAt
-                  ? moment(financialOverview.lastDepositAt).fromNow()
-                  : "No deposit yet"}
+                Manual: <strong className="text-emerald-300 font-mono">+৳{Number(balanceAudit?.manualAdded ?? 0).toLocaleString("en-IN")}</strong>
               </span>
             </div>
           </div>
 
-          {/* 4. Total Approved Withdrawals */}
+          {/* 4. Total Gateway Withdrawals (excludes Manual Withdraw) */}
           <div className="rounded-[3px] border border-[#1e293b] bg-[#0c1220] p-4 flex flex-col justify-between">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Total Withdrawals
+                Gateway Withdrawals
               </span>
               <span className="text-[10px] font-mono text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded-[2px] border border-rose-500/20">
                 {financialOverview?.approvedWithdrawsCount ?? 0} Paid
@@ -551,9 +555,7 @@ export function UserProfileHeader({
                 Last: <strong className="text-rose-400 font-mono">৳{Number(financialOverview?.lastWithdraws ?? 0).toLocaleString("en-IN")}</strong>
               </span>
               <span>
-                {financialOverview?.lastWithdrawAt
-                  ? moment(financialOverview.lastWithdrawAt).fromNow()
-                  : "No withdraw yet"}
+                Manual: <strong className="text-rose-300 font-mono">-৳{Number(balanceAudit?.manualDeducted ?? 0).toLocaleString("en-IN")}</strong>
               </span>
             </div>
           </div>
