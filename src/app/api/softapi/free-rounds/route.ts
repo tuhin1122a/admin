@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@/auth";
 import {
   getSoftApiConfig,
   softApiEncrypt,
@@ -8,6 +9,13 @@ import { db } from "@/lib/db";
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ code: 401, msg: "Unauthorized" }, { status: 401 });
+    }
+    if ((session.user as any)?.role !== "ADMIN") {
+      return NextResponse.json({ code: 403, msg: "Forbidden: Super Admin required" }, { status: 403 });
+    }
     const config = getSoftApiConfig();
     if (!config.token || !config.secret) {
       return NextResponse.json(

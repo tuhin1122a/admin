@@ -9,12 +9,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const currentRole = (session.user as any)?.role;
+    const scopeWhere =
+      currentRole === "SUBADMIN" ? { subAdminId: session.user.id } : {};
+
     const { searchParams } = new URL(req.url);
     const query = (searchParams.get("q") || "").trim();
 
     if (!query) {
       // Return top 15 recent users if query is empty
       const users = await db.user.findMany({
+        where: scopeWhere,
         take: 15,
         orderBy: { createdAt: "desc" },
         select: {
@@ -29,6 +34,7 @@ export async function GET(req: NextRequest) {
 
     const users = await db.user.findMany({
       where: {
+        ...scopeWhere,
         OR: [
           { playerId: { contains: query, mode: "insensitive" } },
           { phone: { contains: query, mode: "insensitive" } },

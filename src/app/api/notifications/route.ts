@@ -11,6 +11,9 @@ export async function GET(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const currentRole = (session.user as any)?.role;
+    const isSubAdmin = currentRole === "SUBADMIN";
+    const subScopeWhere = isSubAdmin ? { user: { subAdminId: session.user.id } } : {};
 
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId");
@@ -18,6 +21,15 @@ export async function GET(req: NextRequest) {
 
     // If specific userId is requested
     if (userId) {
+      if (isSubAdmin) {
+        const owned = await db.user.findUnique({
+          where: { id: userId },
+          select: { subAdminId: true },
+        });
+        if (!owned || owned.subAdminId !== session.user.id) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+      }
       const notifications = await db.notification.findMany({
         where: { userId },
         orderBy: { createdAt: "desc" },
@@ -35,9 +47,10 @@ export async function GET(req: NextRequest) {
     // Fetches pending deposits count, pending withdraws count, and recent user notifications
     const [pendingDeposits, pendingWithdraws, recentNotifications] =
       await Promise.all([
-        db.deposit.count({ where: { status: "PENDING" } }),
-        db.withdraw.count({ where: { status: "PENDING" } }),
+        db.deposit.count({ where: { status: "PENDING", ...subScopeWhere } }),
+        db.withdraw.count({ where: { status: "PENDING", ...subScopeWhere } }),
         db.notification.findMany({
+          where: subScopeWhere,
           orderBy: { createdAt: "desc" },
           take: 10,
           include: {
@@ -77,6 +90,8 @@ export async function POST(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const currentRole = (session.user as any)?.role;
+    const isSubAdmin = currentRole === "SUBADMIN";
 
     const body = await req.json();
     const {
@@ -87,6 +102,13 @@ export async function POST(req: NextRequest) {
       description,
       icon = "INFO",
     } = body;
+
+    if (sendToAll && isSubAdmin) {
+      return NextResponse.json(
+        { error: "Forbidden: Sub-Admins cannot broadcast to all platform players" },
+        { status: 403 }
+      );
+    }
 
     const notifTitle = String(title || "").trim();
     const notifDesc = String(description || "").trim();
@@ -125,6 +147,19 @@ export async function POST(req: NextRequest) {
         { error: "At least one target user must be specified" },
         { status: 400 }
       );
+    }
+
+    if (isSubAdmin) {
+      const owned = await db.user.findMany({
+        where: { id: { in: targetUserIds }, subAdminId: session.user.id },
+        select: { id: true },
+      });
+      if (owned.length !== targetUserIds.length) {
+        return NextResponse.json(
+          { error: "Forbidden: You can only notify your own assigned players" },
+          { status: 403 }
+        );
+      }
     }
 
     const notificationsData = targetUserIds.map((uid) => ({

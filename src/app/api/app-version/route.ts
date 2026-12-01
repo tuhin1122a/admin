@@ -48,6 +48,9 @@ export async function PUT(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if ((session.user as any)?.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden: Super Admin required" }, { status: 403 });
+    }
 
     const body = await req.json();
     const { latestVersion, versionCode, minVersion, forceUpdate, downloadUrl, releaseNotes } = body;

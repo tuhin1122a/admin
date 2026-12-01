@@ -10,8 +10,14 @@ import bcrypt from "bcryptjs";
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    const currentRole = (session?.user as any)?.role;
-    const currentId = session?.user?.id;
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const currentRole = (session.user as any)?.role;
+    const currentId = session.user.id;
+    if (currentRole !== "ADMIN" && currentRole !== "SUBADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const siteUrl =
       process.env.NEXT_PUBLIC_SITE_URL ||

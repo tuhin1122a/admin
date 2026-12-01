@@ -97,6 +97,10 @@ export type LivePulseStats = {
   monthHouseEdge?: number;
   monthRoundsPlayed?: number;
   monthDepositBonus?: number;
+  last7DaysBetsTurnover?: number;
+  last7DaysPlayerWins?: number;
+  last7DaysHouseEdge?: number;
+  last7DaysRoundsPlayed?: number;
 };
 
 export type TopCasinoGameItem = {

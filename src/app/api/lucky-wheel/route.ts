@@ -20,6 +20,9 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const currentRole = (session.user as any)?.role;
+    const isSubAdmin = currentRole === "SUBADMIN";
+
     let setting = await db.luckyWheelSetting.findFirst();
     if (!setting) {
       setting = await db.luckyWheelSetting.create({
@@ -33,6 +36,7 @@ export async function GET() {
     }
 
     const recentSpins = await db.luckyWheelSpin.findMany({
+      where: isSubAdmin ? { user: { subAdminId: session.user.id } } : undefined,
       take: 25,
       orderBy: { createdAt: "desc" },
       include: {
@@ -59,6 +63,9 @@ export async function PUT(req: NextRequest) {
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if ((session.user as any)?.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden: Super Admin required" }, { status: 403 });
     }
 
     const body = await req.json();

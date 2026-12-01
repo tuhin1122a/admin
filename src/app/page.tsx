@@ -28,6 +28,11 @@ const App: React.FC = () => {
   const [paymentChartFilter, setPaymentChartFilter] = useState("selectedMonth");
   const monthOptions = getRecentBdtMonths(12);
 
+  const handleSelectMonth = (nextMonth: string) => {
+    setSelectedMonth(nextMonth);
+    setPaymentChartFilter(nextMonth === "ALL" ? "all" : "selectedMonth");
+  };
+
   const { data, isLoading, isFetching, refetch } = useFetchDashboardQuery({
     startDate: "",
     endDate: "",
@@ -153,7 +158,7 @@ const App: React.FC = () => {
             <button
               key={m.value}
               type="button"
-              onClick={() => setSelectedMonth(m.value)}
+              onClick={() => handleSelectMonth(m.value)}
               className={`px-2.5 py-1 text-[10px] font-mono font-bold rounded-[2px] border cursor-pointer transition-colors ${
                 selectedMonth === m.value
                   ? "bg-amber-500 text-black border-amber-500"
@@ -165,7 +170,7 @@ const App: React.FC = () => {
           ))}
           <button
             type="button"
-            onClick={() => setSelectedMonth("ALL")}
+            onClick={() => handleSelectMonth("ALL")}
             className={`px-2.5 py-1 text-[10px] font-mono font-bold rounded-[2px] border cursor-pointer transition-colors ${
               selectedMonth === "ALL"
                 ? "bg-amber-500 text-black border-amber-500"
@@ -176,7 +181,7 @@ const App: React.FC = () => {
           </button>
           <select
             value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
+            onChange={(e) => handleSelectMonth(e.target.value)}
             aria-label="Select Month"
             className="h-7 px-2 text-[11px] font-mono font-semibold bg-[#070b14] text-slate-200 border border-[#1e293b] rounded-[2px] focus:outline-none focus:border-amber-400 cursor-pointer"
           >
@@ -487,7 +492,7 @@ const App: React.FC = () => {
         <MonthlyLedgerTable
           ledger={data.monthlyLedger}
           selectedMonth={selectedMonth}
-          onSelectMonth={setSelectedMonth}
+          onSelectMonth={handleSelectMonth}
         />
       )}
     </div>

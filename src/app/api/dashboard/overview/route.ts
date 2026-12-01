@@ -8,6 +8,7 @@ import {
   getBdtTodayStart,
   getCurrentBdtYearMonth,
   getRecentBdtMonths,
+  toBdtDateStr,
 } from "@/lib/bdtMonth";
 import { Prisma } from "@prisma/client";
 import {
@@ -37,8 +38,14 @@ const sumAmount = async (model: any, where?: any) => {
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
-    const currentRole = (session?.user as any)?.role;
-    const currentAdminId = session?.user?.id;
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const currentRole = (session.user as any)?.role;
+    const currentAdminId = session.user.id;
+    if (currentRole !== "ADMIN" && currentRole !== "SUBADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const isSubAdmin = currentRole === "SUBADMIN";
 
     const siteUrl =
@@ -317,6 +324,7 @@ export async function GET(req: NextRequest) {
       pendingWdAgg,
       allBetAgg,
       monthBetAgg,
+      last7DaysBetAgg,
       monthDepBonusAgg,
       todayBetAgg,
       recentBetRows,
@@ -381,6 +389,16 @@ export async function GET(req: NextRequest) {
       db.betHistory
         .aggregate({
           where: { ...baseBetWhere, ...monthDateWhere },
+          _sum: { betAmount: true, winAmount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({
+          _sum: { betAmount: 0, winAmount: 0 },
+          _count: { id: 0 },
+        })),
+      db.betHistory
+        .aggregate({
+          where: { ...baseBetWhere, createdAt: { gte: last7Days } },
           _sum: { betAmount: true, winAmount: true },
           _count: { id: true },
         })
@@ -459,6 +477,8 @@ export async function GET(req: NextRequest) {
     const totalPlayerWins = Number(allBetAgg._sum.winAmount ?? 0);
     const monthBetsTurnover = Number(monthBetAgg._sum.betAmount ?? 0);
     const monthPlayerWins = Number(monthBetAgg._sum.winAmount ?? 0);
+    const last7DaysBetsTurnover = Number(last7DaysBetAgg._sum.betAmount ?? 0);
+    const last7DaysPlayerWins = Number(last7DaysBetAgg._sum.winAmount ?? 0);
     const monthDepositBonus = Number(monthDepBonusAgg._sum.bonus ?? 0);
     const todayBetsTurnover = Number(todayBetAgg._sum.betAmount ?? 0);
     const todayPlayerWins = Number(todayBetAgg._sum.winAmount ?? 0);
@@ -482,6 +502,10 @@ export async function GET(req: NextRequest) {
       monthPlayerWins,
       monthHouseEdge: Number((monthBetsTurnover - monthPlayerWins).toFixed(2)),
       monthRoundsPlayed: Number(monthBetAgg._count.id ?? 0),
+      last7DaysBetsTurnover,
+      last7DaysPlayerWins,
+      last7DaysHouseEdge: Number((last7DaysBetsTurnover - last7DaysPlayerWins).toFixed(2)),
+      last7DaysRoundsPlayed: Number(last7DaysBetAgg._count.id ?? 0),
       monthDepositBonus,
       todayBetsTurnover,
       todayPlayerWins,
@@ -618,58 +642,43 @@ export async function GET(req: NextRequest) {
       fromDate = new Date(0);
     }
 
-    const deposits = await db.deposit.findMany({
-      where: {
-        ...baseDepositWhere,
-        status: "APPROVED",
-        createdAt: {
-          gte: fromDate,
-          lte: toDate,
+    const [deposits, withdraws] = await Promise.all([
+      db.deposit.findMany({
+        where: {
+          ...baseDepositWhere,
+          status: "APPROVED",
+          createdAt: { gte: fromDate, lte: toDate },
         },
-      },
-    });
-
-    const withdraws = await db.withdraw.findMany({
-      where: {
-        ...baseWithdrawWhere,
-        status: "APPROVED",
-        createdAt: {
-          gte: fromDate,
-          lte: toDate,
+        select: { amount: true, createdAt: true },
+      }),
+      db.withdraw.findMany({
+        where: {
+          ...baseWithdrawWhere,
+          status: "APPROVED",
+          createdAt: { gte: fromDate, lte: toDate },
         },
-      },
-    });
+        select: { amount: true, createdAt: true },
+      }),
+    ]);
 
     let totalDeposits = 0;
     let totalWithdraws = 0;
-    const revenueMap: Record<string, number> = {};
-    const getLabel = (date: Date) => {
-      if (paymentFilter === "7days") return format(date, "EEE");
-      if (paymentFilter === "lastMonth") return format(date, "MMM dd");
-      if (paymentFilter === "year") return format(date, "MMM");
-      return format(date, "yyyy-MM-dd");
-    };
+    const depositByBdtDate = new Map<string, number>();
+    const withdrawByBdtDate = new Map<string, number>();
 
-    for (const label of labels) {
-      revenueMap[label] = 0;
+    for (const d of deposits) {
+      const amt = Number(d.amount ?? 0);
+      totalDeposits += amt;
+      const key = toBdtDateStr(d.createdAt);
+      depositByBdtDate.set(key, (depositByBdtDate.get(key) ?? 0) + amt);
     }
 
-    deposits.forEach((d: any) => {
-      const label = getLabel(d.createdAt);
-      totalDeposits += d.amount.toNumber();
-      if (revenueMap[label] !== undefined) {
-        revenueMap[label] += d.amount.toNumber();
-      }
-    });
-
-    withdraws.forEach((w: any) => {
-      const label = getLabel(w.createdAt);
-      totalWithdraws += w.amount.toNumber();
-      if (revenueMap[label] !== undefined) {
-        revenueMap[label] -= w.amount.toNumber();
-      }
-    });
-
+    for (const w of withdraws) {
+      const amt = Number(w.amount ?? 0);
+      totalWithdraws += amt;
+      const key = toBdtDateStr(w.createdAt);
+      withdrawByBdtDate.set(key, (withdrawByBdtDate.get(key) ?? 0) + amt);
+    }
 
     const days: {
       date: string;
@@ -687,19 +696,12 @@ export async function GET(req: NextRequest) {
         ? 30
         : paymentFilter === "year" && year
         ? 365
-        : 0; // 'all' will be calculated from data
+        : 0;
 
-    const allDatesSet = new Set<string>();
-
-    // collect all unique dates in data for 'all'
-    if (paymentFilter === "all" || (paymentFilter === "selectedMonth" && !monthRange)) {
-      deposits.forEach((d: any) =>
-        allDatesSet.add(format(d.createdAt, "yyyy-MM-dd"))
-      );
-      withdraws.forEach((w: any) =>
-        allDatesSet.add(format(w.createdAt, "yyyy-MM-dd"))
-      );
-    }
+    const allDatesSet = new Set<string>([
+      ...depositByBdtDate.keys(),
+      ...withdrawByBdtDate.keys(),
+    ]);
 
     const datesToUse =
       paymentFilter === "all" || (paymentFilter === "selectedMonth" && !monthRange)
@@ -709,31 +711,18 @@ export async function GET(req: NextRequest) {
             `${monthRange.yearMonth}-${String(i + 1).padStart(2, "0")}`
           )
         : Array.from({ length: dayCount }, (_, i) =>
-            format(subDays(toDate, dayCount - 1 - i), "yyyy-MM-dd")
+            toBdtDateStr(subDays(toDate, dayCount - 1 - i))
           );
 
     for (const dateStr of datesToUse) {
-      const dailyDeposits = deposits.filter(
-        (d: any) => format(d.createdAt, "yyyy-MM-dd") === dateStr
-      );
-      const dailyWithdraws = withdraws.filter(
-        (w: any) => format(w.createdAt, "yyyy-MM-dd") === dateStr
-      );
-
-      const depositTotal = dailyDeposits.reduce(
-        (sum: any, d: any) => sum + d.amount.toNumber(),
-        0
-      );
-      const withdrawTotal = dailyWithdraws.reduce(
-        (sum: any, w: any) => sum + w.amount.toNumber(),
-        0
-      );
+      const depositTotal = Number((depositByBdtDate.get(dateStr) ?? 0).toFixed(2));
+      const withdrawTotal = Number((withdrawByBdtDate.get(dateStr) ?? 0).toFixed(2));
 
       days.push({
         date: dateStr,
         deposits: depositTotal,
         withdraws: withdrawTotal,
-        revenue: depositTotal - withdrawTotal,
+        revenue: Number((depositTotal - withdrawTotal).toFixed(2)),
       });
     }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import {
   DEFAULT_TAWK_SETTINGS,
@@ -10,6 +11,10 @@ import {
 // GET endpoint to fetch all settings
 export async function GET() {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const [siteSettings, bonusSettings, tawkConfigRow] = await Promise.all([
       db.siteSetting.findFirst(),
       db.bonus.findFirst(),
@@ -48,6 +53,13 @@ export async function GET() {
 // PATCH endpoint to update site settings
 export async function PATCH(request: Request) {
   try {
+    const session = await auth();
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if ((session.user as any)?.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden: Super Admin required" }, { status: 403 });
+    }
     const { siteSettings, bonusSettings, tawkSettings } = await request.json();
 
     // 0. Validate Tawk.to Live Chat settings first if provided

@@ -56,16 +56,25 @@ const Statistics = ({
     : selectedMonthMeta?.shortLabel?.toUpperCase() || "THIS MONTH";
 
   const showMonthlyCasino = period === "selectedMonth" && !selectedMonthMeta?.isAllTime;
-  const casinoTurnover = showMonthlyCasino
+  const show7DayCasino = period === "7days";
+  const casinoTurnover = show7DayCasino
+    ? livePulse?.last7DaysBetsTurnover ?? 0
+    : showMonthlyCasino
     ? livePulse?.monthBetsTurnover ?? 0
     : livePulse?.totalBetsTurnover ?? 0;
-  const casinoWins = showMonthlyCasino
+  const casinoWins = show7DayCasino
+    ? livePulse?.last7DaysPlayerWins ?? 0
+    : showMonthlyCasino
     ? livePulse?.monthPlayerWins ?? 0
     : livePulse?.totalPlayerWins ?? 0;
-  const casinoEdge = showMonthlyCasino
+  const casinoEdge = show7DayCasino
+    ? livePulse?.last7DaysHouseEdge ?? 0
+    : showMonthlyCasino
     ? livePulse?.monthHouseEdge ?? 0
     : livePulse?.houseGamingEdge ?? 0;
-  const casinoRounds = showMonthlyCasino
+  const casinoRounds = show7DayCasino
+    ? livePulse?.last7DaysRoundsPlayed ?? 0
+    : showMonthlyCasino
     ? livePulse?.monthRoundsPlayed ?? 0
     : livePulse?.totalRoundsPlayed ?? 0;
 
@@ -170,7 +179,7 @@ const Statistics = ({
               className="text-rose-400 hover:underline font-bold"
             >
               Queue: {livePulse?.pendingWithdrawsCount ?? 0} (
-              {fmtMoney(getVal(pendingWithdrawals))})
+              {fmtMoney(livePulse?.pendingWithdrawsAmount)})
             </Link>
           </div>
         </div>

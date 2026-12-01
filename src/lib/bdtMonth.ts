@@ -59,6 +59,16 @@ export function getBdtTodayStart(now: Date = new Date()): Date {
 }
 
 /**
+ * Formats a Date into "YYYY-MM-DD" in Bangladesh Time (UTC+6),
+ * independent of the server's local timezone.
+ */
+export function toBdtDateStr(date: Date | string): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const bdt = new Date(d.getTime() + BDT_OFFSET_MS);
+  return bdt.toISOString().slice(0, 10);
+}
+
+/**
  * Parses "YYYY-MM" into exact UTC Date boundaries for that BDT calendar month.
  */
 export function getBdtMonthRange(ym: string): {
