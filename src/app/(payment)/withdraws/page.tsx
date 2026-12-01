@@ -151,7 +151,7 @@ const Withdraws: React.FC = () => {
                 </h1>
                 <p className="text-xs text-gray-400 mt-1">
                   Manage player cash-out requests, approve or reject withdrawals,
-                  or issue manual payouts.
+                  or issue manual withdraws.
                 </p>
               </div>
               <div>

@@ -39,7 +39,7 @@ export function BetHistorySummaryCards({
       <Card className="bg-gray-900/90 border-gray-800">
         <CardHeader className="pb-2">
           <CardTitle className="text-xs font-medium text-gray-400 uppercase">
-            Total Player Payouts (Wins)
+            Total Player Wins
           </CardTitle>
         </CardHeader>
         <CardContent>

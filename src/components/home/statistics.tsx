@@ -154,7 +154,7 @@ const Statistics = ({
         <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-rose-500 rounded-[3px] p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
-              {isAgent ? "MY PLAYERS WITHDRAWS" : "TOTAL PAYOUTS ISSUED"}
+              {isAgent ? "MY PLAYERS WITHDRAWS" : "TOTAL WITHDRAWS"}
             </span>
             <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30 rounded-[2px]">
               OUTFLOW

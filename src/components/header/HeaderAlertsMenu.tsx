@@ -57,7 +57,7 @@ export default function HeaderAlertsMenu({ notifData }: HeaderAlertsMenuProps) {
           }`}
         >
           <i className="fa-solid fa-arrow-up text-rose-400 text-[11px]" />
-          <span>PAYOUTS</span>
+          <span>WITHDRAWS</span>
           <span
             className={`px-1.5 py-0.2 rounded-[2px] text-[10px] font-bold ${
               notifData.pendingWithdraws > 0

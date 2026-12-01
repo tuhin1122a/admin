@@ -243,8 +243,8 @@ export function buildStatementRecords(sources: StatementSources): StatementRecor
     if (manualWithdrawIds.has(wd.id)) continue;
     const amt = Number(wd.amount ?? 0);
     const gatewayName = wd.card?.paymentWalletid
-      ? sources.pwMap.get(wd.card.paymentWalletid) || "Payout"
-      : "Payout";
+      ? sources.pwMap.get(wd.card.paymentWalletid) || "Withdraw"
+      : "Withdraw";
 
     records.push({
       id: `wd-${wd.id}`,

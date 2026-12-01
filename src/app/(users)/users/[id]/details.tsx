@@ -15,11 +15,10 @@ import { UserRestrictionsModal } from "@/components/user/UserRestrictionsModal";
 
 import { UserProfileHeader } from "./components/UserProfileHeader";
 import { UserOverviewTab } from "./components/UserOverviewTab";
-import { UserCasinoTab } from "./components/UserCasinoTab";
 import { UserCashierTab } from "./components/UserCashierTab";
 import { UserCardsTab } from "./components/UserCardsTab";
 
-type ProfileTab = "OVERVIEW" | "CASINO" | "CASHIER" | "CARDS";
+type ProfileTab = "OVERVIEW" | "CASHIER" | "CARDS";
 
 const Details = ({ userId }: { userId: string }) => {
   const { data, isLoading, refetch } = useFetchUserQuery({ id: userId });
@@ -68,7 +67,6 @@ const Details = ({ userId }: { userId: string }) => {
 
   const tabs: { key: ProfileTab; label: string; icon: string; count?: number }[] = [
     { key: "OVERVIEW", label: "Overview & Wallet", icon: "fa-chart-pie" },
-    { key: "CASINO", label: "Casino Bets & Sessions", icon: "fa-dice", count: data.betHistory?.length ?? 0 },
     { key: "CASHIER", label: "Deposits & Withdrawals", icon: "fa-money-bill-transfer", count: data.latestTransactions?.length ?? 0 },
     { key: "CARDS", label: "Bound Wallets & Referrals", icon: "fa-wallet", count: data.boundCards?.cards?.length ?? 0 },
   ];
@@ -123,7 +121,6 @@ const Details = ({ userId }: { userId: string }) => {
           onOpenManualWithdraw={() => setIsWithdrawModalOpen(true)}
         />
       )}
-      {activeTab === "CASINO" && <UserCasinoTab data={data} />}
       {activeTab === "CASHIER" && <UserCashierTab data={data} />}
       {activeTab === "CARDS" && (
         <UserCardsTab

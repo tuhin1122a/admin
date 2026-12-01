@@ -74,7 +74,7 @@ export default function AdminBetHistoryPage() {
             Casino &amp; Sports Bet History
           </h1>
           <p className="text-sm text-gray-400 mt-0.5">
-            Real-time round-by-round player bets, multipliers, payouts, and
+            Real-time round-by-round player bets, multipliers, wins, and
             post-round wallet balances.
           </p>
         </div>

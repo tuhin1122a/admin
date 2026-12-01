@@ -11,7 +11,7 @@ interface UserIdentityDossierCardProps {
   toggleLoading: boolean;
   onCopy: (text: string, label?: string) => void;
   onToggleSigninBonus: () => void;
-  onSwitchTab: (tab: "OVERVIEW" | "CASINO" | "CASHIER" | "CARDS") => void;
+  onSwitchTab: (tab: "OVERVIEW" | "CASHIER" | "CARDS") => void;
 }
 
 export function UserIdentityDossierCard({

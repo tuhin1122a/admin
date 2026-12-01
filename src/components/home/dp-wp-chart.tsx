@@ -76,7 +76,7 @@ const DepositWithdrawChart = ({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#1e293b]">
           <div>
             <h3 className="text-xs font-mono font-extrabold uppercase tracking-wider text-white">
-              CASHFLOW VOLUME (DEPOSITS VS PAYOUTS)
+              CASHFLOW VOLUME (DEPOSITS VS WITHDRAWS)
             </h3>
             <p className="text-[10px] text-slate-400 font-mono">
               Daily approved cashier inflow vs outflow ({filter})

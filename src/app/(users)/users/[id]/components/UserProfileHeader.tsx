@@ -20,7 +20,7 @@ interface UserProfileHeaderProps {
   onOpenRestrictions: () => void;
   onOpenPasswords: () => void;
   onOpenManualWithdraw: () => void;
-  onSwitchTab: (tab: "OVERVIEW" | "CASINO" | "CASHIER" | "CARDS") => void;
+  onSwitchTab: (tab: "OVERVIEW" | "CASHIER" | "CARDS") => void;
   onRefetch: () => void;
 }
 

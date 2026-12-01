@@ -139,7 +139,7 @@ export function BetHistoryTableCard({
                     <TableHead>Round / Serial</TableHead>
                     <TableHead>Stake (Bet)</TableHead>
                     <TableHead>Multiplier</TableHead>
-                    <TableHead>Payout (Win)</TableHead>
+                    <TableHead>Win Amount</TableHead>
                     <TableHead>Result</TableHead>
                     <TableHead>Balance After</TableHead>
                     <TableHead className="text-right">Date &amp; Time</TableHead>

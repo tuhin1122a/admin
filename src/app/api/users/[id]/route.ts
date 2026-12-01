@@ -43,7 +43,7 @@ export const GET = async (
     const manualWithdrawIdSet = new Set(manualWithdrawIds);
     const gatewayWithdrawExclude = manualWithdrawIds.length > 0 ? { id: { notIn: manualWithdrawIds } } : {};
 
-    const [depositAgg, withdrawAgg, approvedDepositsWithBonus, lastDepositRow, lastWithdrawRow, pendingDepositsCount, pendingWithdrawsCount, deposits, withdraws] = await Promise.all([
+    const [depositAgg, withdrawAgg, approvedDepositsWithBonus, lastDepositRow, lastWithdrawRow, pendingDepositsCount, pendingWithdrawsCount, deposits, withdraws, manualAddNotifs] = await Promise.all([
       db.deposit.aggregate({ where: { userId: user.id, status: "APPROVED" }, _sum: { amount: true, bonus: true }, _count: { id: true } }).catch(() => ({ _sum: { amount: null, bonus: null }, _count: { id: 0 } })),
       db.withdraw.aggregate({ where: { userId: user.id, status: "APPROVED", ...gatewayWithdrawExclude }, _sum: { amount: true }, _count: { id: true } }).catch(() => ({ _sum: { amount: null }, _count: { id: 0 } })),
       db.deposit.count({ where: { userId: user.id, status: "APPROVED", bonus: { gt: 0 } } }).catch(() => 0),
@@ -53,6 +53,14 @@ export const GET = async (
       db.withdraw.count({ where: { userId: user.id, status: "PENDING", ...gatewayWithdrawExclude } }).catch(() => 0),
       db.deposit.findMany({ where: { userId: user.id }, include: { wallet: true }, orderBy: { createdAt: "desc" }, take: 30 }).catch(() => []),
       db.withdraw.findMany({ where: { userId: user.id }, include: { card: true }, orderBy: { createdAt: "desc" }, take: 30 }).catch(() => []),
+      db.notification.findMany({
+        where: {
+          userId: user.id,
+          OR: [{ title: "Balance Added" }, { metadata: { path: ["type"], equals: "balance_added" } }],
+        },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      }).catch(() => []),
     ]);
 
     const totalDeposits = Number(depositAgg._sum.amount ?? 0);
@@ -64,16 +72,24 @@ export const GET = async (
 
     const latestTransactions = [
       ...(deposits || []).map((d: any) => ({
-        id: d.id, amount: Number(d.amount ?? 0), bonus: Number(d.bonus ?? 0), type: "deposit", status: d.status,
+        id: d.id, amount: Number(d.amount ?? 0), bonus: Number(d.bonus ?? 0), type: "deposit", isManual: false, status: d.status,
         trxID: d.trxID || null, senderNumber: d.senderNumber || null, walletNumber: d.walletNumber || null,
         walletName: d.wallet?.paymentWalletId ? pwMap.get(d.wallet.paymentWalletId) || "E-Wallet" : "E-Wallet", createdAt: d.createdAt,
       })),
+      ...(manualAddNotifs || []).map((n: any) => {
+        const meta = (n.metadata as Record<string, any>) || {};
+        return {
+          id: `manual-${n.id}`, amount: Number(meta.amount ?? 0), bonus: 0, type: "deposit", isManual: true, status: "APPROVED",
+          trxID: meta.note || "Manual Add", senderNumber: user.phone || null, walletNumber: null,
+          walletName: "Manual", createdAt: n.createdAt,
+        };
+      }),
       ...(withdraws || []).map((w: any) => ({
         id: w.id, amount: Number(w.amount ?? 0), bonus: 0, type: "withdraw", isManual: manualWithdrawIdSet.has(w.id), status: w.status,
         trxID: null, senderNumber: null, walletNumber: w.card?.walletNumber || null,
         walletName: w.card?.paymentWalletid ? pwMap.get(w.card.paymentWalletid) || "E-Wallet" : "E-Wallet", createdAt: w.createdAt,
       })),
-    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 40);
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 50);
 
     const [{ bonusBreakdown, balanceAudit }, gaming] = await Promise.all([
       fetchUserBonusAndAudit({
