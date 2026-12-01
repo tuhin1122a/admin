@@ -9,6 +9,7 @@ import { FadeLoader } from "react-spinners";
 import { toast } from "sonner";
 import { UserIdentityDossierCard } from "./UserIdentityDossierCard";
 import { UserFinancialMetricCards } from "./UserFinancialMetricCards";
+import { UserQuickActionModals } from "./UserQuickActionModals";
 
 interface UserProfileHeaderProps {
   data: FetchUserOutput;
@@ -46,6 +47,8 @@ export function UserProfileHeader({
   const [editingTurnover, setEditingTurnover] = useState(false);
   const [turnoverInput, setTurnoverInput] = useState(String(currentTurnOver));
   const [savingTurnover, setSavingTurnover] = useState(false);
+  const [isAddBalanceOpen, setIsAddBalanceOpen] = useState(false);
+  const [isNotifyOpen, setIsNotifyOpen] = useState(false);
 
   const copyToClipboard = (text: string, label = "Value") => {
     navigator.clipboard.writeText(text);
@@ -90,16 +93,16 @@ export function UserProfileHeader({
     Number(financialOverview?.totalWithdraws ?? 0);
 
   return (
-    <div className="space-y-4 mb-5">
+    <div className="space-y-3 mb-4">
       {/* Top Operator Action Bar */}
-      <div className="rounded-[3px] border border-[#1e293b] bg-[#0c1220] p-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-[3px] bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold text-lg font-mono">
+      <div className="rounded-[3px] border border-[#1e293b] bg-[#0c1220] p-3.5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-[3px] bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold text-base font-mono">
             {user.phone?.slice(-2) || "PL"}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xl font-bold text-white tracking-tight font-mono">
+              <h2 className="text-lg font-bold text-white tracking-tight font-mono">
                 {user.phone}
               </h2>
               <Badge
@@ -120,46 +123,29 @@ export function UserProfileHeader({
                   ● ONLINE NOW
                 </Badge>
               ) : null}
-              {user.subAdmin ? (
-                <Badge className="rounded-[2px] bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-mono">
-                  AGENT: {user.subAdmin.agentCode || user.subAdmin.name}
-                </Badge>
-              ) : (
-                <Badge className="rounded-[2px] bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono">
-                  DIRECT MASTER PLAYER
-                </Badge>
-              )}
-              {Number(financialOverview?.totalDeposits ?? 0) === 0 &&
-                Number(data.bonusBreakdown?.totalBonuses ?? 0) > 0 && (
-                  <Badge className="rounded-[2px] bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-mono">
-                    BONUS-ONLY PLAYER
-                  </Badge>
-                )}
+              <Badge className="rounded-[2px] bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-mono">
+                {user.subAdmin
+                  ? `AGENT: ${user.subAdmin.agentCode || user.subAdmin.name}`
+                  : "MASTER PLAYER"}
+              </Badge>
             </div>
-            <div className="flex flex-wrap items-center gap-3 mt-1 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-2.5 mt-0.5 text-xs text-slate-400">
               <span
                 onClick={() => copyToClipboard(user.playerId, "Player ID")}
                 className="font-mono text-slate-300 hover:text-amber-400 cursor-pointer flex items-center gap-1"
-                title="Click to copy Player ID"
               >
                 ID: <strong className="text-white">{user.playerId}</strong>
                 <i className="fas fa-copy text-[10px] text-slate-500"></i>
               </span>
               <span className="text-slate-700">|</span>
               <span>
-                Joined:{" "}
-                <strong className="text-slate-300">
-                  {moment(user.createdAt).format("DD MMM YYYY, hh:mm A")}
-                </strong>
+                Joined: {moment(user.createdAt).format("DD MMM YYYY")}
               </span>
               {gameStatus?.lastActiveAt && (
                 <>
                   <span className="text-slate-700">|</span>
-                  <span>
-                    Last Seen:{" "}
-                    <strong className="text-emerald-400">
-                      {moment(gameStatus.lastActiveAt).fromNow()}
-                    </strong>
+                  <span className="text-emerald-400">
+                    Seen {moment(gameStatus.lastActiveAt).fromNow()}
                   </span>
                 </>
               )}
@@ -168,7 +154,7 @@ export function UserProfileHeader({
         </div>
 
         {/* Operator Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             size="sm"
             onClick={onToggleSuspension}
@@ -183,7 +169,7 @@ export function UserProfileHeader({
               <i
                 className={`fas ${
                   user.isBanned ? "fa-user-check" : "fa-user-slash"
-                } mr-1.5`}
+                } mr-1`}
               ></i>
             ) : (
               <FadeLoader
@@ -191,7 +177,7 @@ export function UserProfileHeader({
                 cssOverride={{ scale: 0.35, marginTop: "-25px" }}
               />
             )}
-            {user.isBanned ? "Unban Player" : "Ban Player"}
+            {user.isBanned ? "Unban" : "Ban"}
           </Button>
 
           <Button
@@ -200,8 +186,7 @@ export function UserProfileHeader({
             onClick={onOpenRestrictions}
             className="rounded-[3px] h-8 text-xs border-indigo-500/40 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 cursor-pointer"
           >
-            <i className="fas fa-shield-alt mr-1.5 text-indigo-400"></i>
-            Restrictions
+            <i className="fas fa-shield-alt mr-1"></i> Restrictions
           </Button>
 
           <Button
@@ -210,8 +195,16 @@ export function UserProfileHeader({
             onClick={onOpenPasswords}
             className="rounded-[3px] h-8 text-xs border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 cursor-pointer"
           >
-            <i className="fas fa-key mr-1.5 text-amber-400"></i>
-            Passwords &amp; PIN
+            <i className="fas fa-key mr-1"></i> PIN
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsNotifyOpen(true)}
+            className="rounded-[3px] h-8 text-xs border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 cursor-pointer"
+          >
+            <i className="fas fa-bell mr-1"></i> Notice
           </Button>
 
           <Button
@@ -220,55 +213,54 @@ export function UserProfileHeader({
             onClick={onOpenManualWithdraw}
             className="rounded-[3px] h-8 text-xs border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 cursor-pointer"
           >
-            <i className="fas fa-arrow-up mr-1.5 text-rose-400"></i>
-            Manual Withdraw
+            <i className="fas fa-arrow-up mr-1"></i> Withdraw
           </Button>
 
           <Button
             size="sm"
-            onClick={() => {
-              onSwitchTab("OVERVIEW");
-              setTimeout(() => {
-                document
-                  .getElementById("recharge-section")
-                  ?.scrollIntoView({ behavior: "smooth" });
-              }, 80);
-            }}
+            onClick={() => setIsAddBalanceOpen(true)}
             className="rounded-[3px] h-8 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
           >
-            <i className="fas fa-plus-circle mr-1.5"></i>
-            Add Balance
+            <i className="fas fa-plus-circle mr-1"></i> Add Balance
           </Button>
         </div>
       </div>
 
-      {/* Main Dossier & Live Financial Strip */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <UserIdentityDossierCard
-          data={data}
-          toggleLoading={toggleLoading}
-          onCopy={copyToClipboard}
-          onToggleSigninBonus={onToggleSigninBonus}
-          onSwitchTab={onSwitchTab}
-        />
-        <UserFinancialMetricCards
-          data={data}
-          currentBalance={currentBalance}
-          currentTurnOver={currentTurnOver}
-          netCashFlow={netCashFlow}
-          editingTurnover={editingTurnover}
-          turnoverInput={turnoverInput}
-          savingTurnover={savingTurnover}
-          onTurnoverInputChange={setTurnoverInput}
-          onStartEditTurnover={() => {
-            setTurnoverInput(String(currentTurnOver));
-            setEditingTurnover(true);
-          }}
-          onCancelEditTurnover={() => setEditingTurnover(false)}
-          onSaveTurnover={handleUpdateTurnover}
-          onOpenManualWithdraw={onOpenManualWithdraw}
-        />
-      </div>
+      <UserIdentityDossierCard
+        data={data}
+        toggleLoading={toggleLoading}
+        onCopy={copyToClipboard}
+        onToggleSigninBonus={onToggleSigninBonus}
+        onSwitchTab={onSwitchTab}
+      />
+
+      <UserFinancialMetricCards
+        data={data}
+        currentBalance={currentBalance}
+        currentTurnOver={currentTurnOver}
+        netCashFlow={netCashFlow}
+        editingTurnover={editingTurnover}
+        turnoverInput={turnoverInput}
+        savingTurnover={savingTurnover}
+        onTurnoverInputChange={setTurnoverInput}
+        onStartEditTurnover={() => {
+          setTurnoverInput(String(currentTurnOver));
+          setEditingTurnover(true);
+        }}
+        onCancelEditTurnover={() => setEditingTurnover(false)}
+        onSaveTurnover={handleUpdateTurnover}
+        onOpenManualWithdraw={onOpenManualWithdraw}
+      />
+
+      <UserQuickActionModals
+        userId={user.id}
+        userPhone={user.phone}
+        isAddBalanceOpen={isAddBalanceOpen}
+        onAddBalanceOpenChange={setIsAddBalanceOpen}
+        isNotifyOpen={isNotifyOpen}
+        onNotifyOpenChange={setIsNotifyOpen}
+        onSuccess={onRefetch}
+      />
     </div>
   );
 }
