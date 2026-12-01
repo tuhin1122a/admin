@@ -46,6 +46,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BannerModals } from "./components/BannerModals";
 import moment from "moment";
 
 interface BannerItem {
@@ -858,191 +859,32 @@ export default function BannersPage() {
         )}
       </main>
 
-      {/* Add Via URL Dialog */}
-      <Dialog open={isUrlModalOpen} onOpenChange={setIsUrlModalOpen}>
-        <DialogContent className="bg-gray-900 border-gray-800 text-white sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Plus className="w-5 h-5 text-amber-400" />
-              Add Banner via Image URL
-            </DialogTitle>
-            <DialogDescription className="text-xs text-gray-400">
-              Provide an external or hosted image URL to add to the banner carousel.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleAddViaUrl} className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs text-gray-300">Banner Image URL *</Label>
-              <Input
-                value={urlImageUrl}
-                onChange={(e) => setUrlImageUrl(e.target.value)}
-                placeholder="https://... or /uploads/..."
-                className="bg-gray-950 border-gray-800 text-xs font-mono"
-                required
-              />
-            </div>
-
-            {urlImageUrl && (
-              <div className="rounded-lg overflow-hidden border border-gray-800 bg-gray-950 aspect-[16/7]">
-                <img
-                  src={urlImageUrl}
-                  alt="Preview"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src =
-                      "https://placehold.co/800x350/1a1a1a/cccccc?text=Invalid+Image+URL";
-                  }}
-                />
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-gray-300">Banner Title (Optional)</Label>
-              <Input
-                value={urlTitle}
-                onChange={(e) => setUrlTitle(e.target.value)}
-                placeholder="e.g. 100% First Deposit Bonus"
-                className="bg-gray-950 border-gray-800 text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-gray-300">Target Link URL (Optional)</Label>
-              <Input
-                value={urlLink}
-                onChange={(e) => setUrlLink(e.target.value)}
-                placeholder="e.g. /promotions or https://..."
-                className="bg-gray-950 border-gray-800 text-xs font-mono"
-              />
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsUrlModalOpen(false)}
-                className="border-gray-700 bg-gray-800 text-white text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={addingViaUrl || !urlImageUrl.trim()}
-                className="bg-amber-500 hover:bg-amber-600 text-black font-semibold text-xs"
-              >
-                {addingViaUrl ? "Adding..." : "Add Banner"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Banner Dialog */}
-      <Dialog
-        open={Boolean(editingBanner)}
-        onOpenChange={(val) => !val && setEditingBanner(null)}
-      >
-        <DialogContent className="bg-gray-900 border-gray-800 text-white sm:max-w-[480px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-amber-400" />
-              Edit Banner
-            </DialogTitle>
-            <DialogDescription className="text-xs text-gray-400">
-              Update title, target link, sort order or replace image URL.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveEdit} className="space-y-4 py-2">
-            <div className="rounded-lg overflow-hidden border border-gray-800 bg-gray-950 aspect-[16/7]">
-              <img
-                src={editImageUrl || editingBanner?.imageUrl}
-                alt="Banner preview"
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-gray-300">Image URL</Label>
-              <Input
-                value={editImageUrl}
-                onChange={(e) => setEditImageUrl(e.target.value)}
-                placeholder="https://..."
-                className="bg-gray-950 border-gray-800 text-xs font-mono"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-gray-300">Title</Label>
-              <Input
-                value={editTitle}
-                onChange={(e) => setEditTitle(e.target.value)}
-                placeholder="Banner title"
-                className="bg-gray-950 border-gray-800 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-300">Target Link URL</Label>
-                <Input
-                  value={editLink}
-                  onChange={(e) => setEditLink(e.target.value)}
-                  placeholder="/promotions"
-                  className="bg-gray-950 border-gray-800 text-xs font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-xs text-gray-300">Sort Order</Label>
-                <Input
-                  type="number"
-                  value={editSortOrder}
-                  onChange={(e) => setEditSortOrder(Number(e.target.value))}
-                  className="bg-gray-950 border-gray-800 text-xs font-mono"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEditingBanner(null)}
-                className="border-gray-700 bg-gray-800 text-white text-xs"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={savingEdit}
-                className="bg-amber-500 hover:bg-amber-600 text-black font-semibold text-xs"
-              >
-                {savingEdit ? "Saving..." : "Save Changes"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Full Preview Image Dialog */}
-      <Dialog
-        open={Boolean(previewImage)}
-        onOpenChange={(val) => !val && setPreviewImage(null)}
-      >
-        <DialogContent className="bg-black/95 border-gray-800 text-white sm:max-w-[800px] p-2">
-          {previewImage && (
-            <div className="rounded-lg overflow-hidden flex items-center justify-center">
-              <img
-                src={previewImage}
-                alt="Banner full view"
-                className="max-h-[80vh] w-auto object-contain rounded-lg"
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <BannerModals
+        isUrlModalOpen={isUrlModalOpen}
+        setIsUrlModalOpen={setIsUrlModalOpen}
+        urlImageUrl={urlImageUrl}
+        setUrlImageUrl={setUrlImageUrl}
+        urlTitle={urlTitle}
+        setUrlTitle={setUrlTitle}
+        urlLink={urlLink}
+        setUrlLink={setUrlLink}
+        addingViaUrl={addingViaUrl}
+        onAddViaUrl={handleAddViaUrl}
+        editingBanner={editingBanner}
+        setEditingBanner={setEditingBanner}
+        editImageUrl={editImageUrl}
+        setEditImageUrl={setEditImageUrl}
+        editTitle={editTitle}
+        setEditTitle={setEditTitle}
+        editLink={editLink}
+        setEditLink={setEditLink}
+        editSortOrder={editSortOrder}
+        setEditSortOrder={setEditSortOrder}
+        savingEdit={savingEdit}
+        onSaveEdit={handleSaveEdit}
+        previewImage={previewImage}
+        setPreviewImage={setPreviewImage}
+      />
     </div>
   );
 }
