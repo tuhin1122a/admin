@@ -76,24 +76,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Block manual withdrawal while player has an active live game round (< 2 min ago)
-    const activeSession = await db.gameSession.findFirst({
-      where: {
-        userId: user.id,
-        status: "ACTIVE",
-        updatedAt: { gte: new Date(Date.now() - 2 * 60 * 1000) },
-      },
-      select: { gameName: true },
-    });
-    if (activeSession) {
-      return NextResponse.json(
-        {
-          error: `Player is currently playing "${activeSession.gameName}". Please ask them to exit the game first before manual withdrawal.`,
-        },
-        { status: 400 }
-      );
-    }
-
     // Sub-Admin check: strictly require user.subAdminId === currentAdminId
     if (
       currentRole === "SUBADMIN" &&
@@ -213,6 +195,30 @@ export async function POST(req: NextRequest) {
           userId: user.id,
         },
       });
+
+      // 5. Close any active game sessions & rotate gameSessionId so live game tab exits immediately
+      await tx.gameSession.updateMany({
+        where: { userId: user.id, status: "ACTIVE" },
+        data: { status: "COMPLETED", endedAt: new Date() },
+      });
+
+      const activeSessRow = await tx.siteConfig.findUnique({
+        where: { key: `active_session:${user.id}` },
+      });
+      if (activeSessRow?.value) {
+        try {
+          const parsed = JSON.parse(activeSessRow.value);
+          parsed.gameSessionId = `closed_${Date.now()}_${Math.random()
+            .toString(36)
+            .slice(2, 8)}`;
+          await tx.siteConfig.update({
+            where: { key: `active_session:${user.id}` },
+            data: { value: JSON.stringify(parsed) },
+          });
+        } catch {
+          // ignore malformed session JSON
+        }
+      }
 
       // 5. Notify the user
       await tx.notification.create({
