@@ -10,8 +10,8 @@ const dashboardApiSlice = apiSlice.injectEndpoints({
       DashboardOverviewResponse,
       DashboardOverviewQueryParams
     >({
-      query: ({ endDate, startDate, paymentFilter }) => ({
-        url: `/api/dashboard/overview?startDate=${startDate}&endDate=${endDate}&payment-filter=${paymentFilter}&year=2025`,
+      query: ({ endDate = "", startDate = "", paymentFilter = "selectedMonth", month = "" }) => ({
+        url: `/api/dashboard/overview?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&payment-filter=${encodeURIComponent(paymentFilter)}&month=${encodeURIComponent(month)}&year=2025`,
         method: "GET",
       }),
     }),

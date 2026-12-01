@@ -3,6 +3,7 @@
 import {
   LivePulseStats,
   PeriodStats,
+  SelectedMonthMeta,
   SubAdminDashboardInfo,
 } from "@/type/dashboard";
 import { useState } from "react";
@@ -25,6 +26,7 @@ const Statistics = ({
   totalUserWalletBalance,
   subAdminInfo,
   livePulse,
+  selectedMonthMeta,
 }: {
   totalUsers?: PeriodStats;
   activeUsers?: PeriodStats;
@@ -37,16 +39,35 @@ const Statistics = ({
   totalUserWalletBalance?: number;
   subAdminInfo?: SubAdminDashboardInfo | null;
   livePulse?: LivePulseStats;
+  selectedMonthMeta?: SelectedMonthMeta;
 }) => {
   const isAgent = Boolean(subAdminInfo?.isSubAdmin);
-  const [period, setPeriod] = useState<"all" | "month" | "7days">("all");
+  const [period, setPeriod] = useState<"selectedMonth" | "7days" | "all">("selectedMonth");
 
   const getVal = (stat?: PeriodStats) => {
     if (!stat) return 0;
     if (period === "7days") return stat.last7Days;
-    if (period === "month") return stat.last30Days;
+    if (period === "selectedMonth") return stat.selectedMonth ?? stat.allTime;
     return stat.allTime;
   };
+
+  const monthTag = selectedMonthMeta?.isAllTime
+    ? "ALL TIME"
+    : selectedMonthMeta?.shortLabel?.toUpperCase() || "THIS MONTH";
+
+  const showMonthlyCasino = period === "selectedMonth" && !selectedMonthMeta?.isAllTime;
+  const casinoTurnover = showMonthlyCasino
+    ? livePulse?.monthBetsTurnover ?? 0
+    : livePulse?.totalBetsTurnover ?? 0;
+  const casinoWins = showMonthlyCasino
+    ? livePulse?.monthPlayerWins ?? 0
+    : livePulse?.totalPlayerWins ?? 0;
+  const casinoEdge = showMonthlyCasino
+    ? livePulse?.monthHouseEdge ?? 0
+    : livePulse?.houseGamingEdge ?? 0;
+  const casinoRounds = showMonthlyCasino
+    ? livePulse?.monthRoundsPlayed ?? 0
+    : livePulse?.totalRoundsPlayed ?? 0;
 
   const depositsVal = getVal(totalRevenue);
   const withdrawsVal = getVal(payoutsIssued);
@@ -70,8 +91,8 @@ const Statistics = ({
         <div className="flex items-center gap-1 bg-[#070b14] p-0.5 border border-[#1e293b] rounded-[2px]">
           {(
             [
+              ["selectedMonth", monthTag],
               ["7days", "7 DAYS"],
-              ["month", "30 DAYS"],
               ["all", "ALL TIME"],
             ] as const
           ).map(([key, label]) => (
@@ -237,27 +258,28 @@ const Statistics = ({
               CASINO BET TURNOVER
             </span>
             <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 rounded-[2px]">
-              {(livePulse?.totalRoundsPlayed ?? 0).toLocaleString()} ROUNDS
+              {casinoRounds.toLocaleString()} ROUNDS
             </span>
           </div>
           <div className="text-xl sm:text-2xl font-black font-mono text-cyan-400 my-1.5 truncate">
-            {fmtMoney(livePulse?.totalBetsTurnover)}
+            {fmtMoney(casinoTurnover)}
           </div>
           <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
             <span>
               Wins:{" "}
               <strong className="text-white">
-                {fmtMoney(livePulse?.totalPlayerWins)}
+                {fmtMoney(casinoWins)}
               </strong>
             </span>
             <span
               className={
-                (livePulse?.houseGamingEdge ?? 0) >= 0
+                casinoEdge >= 0
                   ? "text-emerald-400 font-bold"
                   : "text-rose-400 font-bold"
               }
             >
-              Diff: {fmtMoney(livePulse?.houseGamingEdge)}
+              GGR: {casinoEdge >= 0 ? "+" : ""}
+              {fmtMoney(casinoEdge)}
             </span>
           </div>
         </div>

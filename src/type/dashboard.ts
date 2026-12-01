@@ -30,7 +30,33 @@ export type RecentTransaction = {
 export type PeriodStats = {
   last7Days: number;
   last30Days: number;
+  selectedMonth?: number;
   allTime: number;
+};
+
+export type MonthlyLedgerItem = {
+  month: string; // YYYY-MM
+  label: string; // Dec 2026
+  isCurrent: boolean;
+  deposits: number;
+  depositCount: number;
+  depositBonus: number;
+  withdraws: number;
+  withdrawCount: number;
+  netCash: number;
+  totalBet: number;
+  totalWin: number;
+  casinoGgr: number;
+  rounds: number;
+  newUsers: number;
+};
+
+export type SelectedMonthMeta = {
+  month: string; // "YYYY-MM" or "ALL"
+  label: string;
+  shortLabel: string;
+  isCurrentMonth: boolean;
+  isAllTime: boolean;
 };
 
 export type SubAdminDashboardInfo = {
@@ -66,6 +92,11 @@ export type LivePulseStats = {
   todayBetsTurnover: number;
   todayPlayerWins: number;
   todayHouseEdge: number;
+  monthBetsTurnover?: number;
+  monthPlayerWins?: number;
+  monthHouseEdge?: number;
+  monthRoundsPlayed?: number;
+  monthDepositBonus?: number;
 };
 
 export type TopCasinoGameItem = {
@@ -121,6 +152,8 @@ export type DashboardOverviewResponse = {
   revenue: number;
   depositWithdraw: DepositsWithdrawalsStat;
   recentTransactions: RecentTransaction[];
+  selectedMonthMeta?: SelectedMonthMeta;
+  monthlyLedger?: MonthlyLedgerItem[];
   filteredData?: {
     totalUsers: number;
     activeUsers: number;
@@ -136,4 +169,5 @@ export type DashboardOverviewQueryParams = {
   startDate?: string;
   endDate?: string;
   paymentFilter?: string;
+  month?: string; // "YYYY-MM" or "ALL"
 };

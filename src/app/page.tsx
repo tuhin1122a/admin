@@ -10,6 +10,8 @@ import DepositWithdrowChart from "@/components/home/dp-wp-chart";
 import SoftApiStatusBanner from "@/components/home/softapi-status-banner";
 import SubAdminHeader from "@/components/home/sub-admin-header";
 import AgentPayDownloadBanner from "@/components/home/agent-pay-download-banner";
+import MonthlyLedgerTable from "@/components/home/MonthlyLedgerTable";
+import { getCurrentBdtYearMonth, getRecentBdtMonths } from "@/lib/bdtMonth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -20,12 +22,17 @@ const fmtTk = (n: number | undefined | null) =>
   })}`;
 
 const App: React.FC = () => {
-  const [paymentChartFilter, setPaymentChartFilter] = useState("7days");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() =>
+    getCurrentBdtYearMonth()
+  );
+  const [paymentChartFilter, setPaymentChartFilter] = useState("selectedMonth");
+  const monthOptions = getRecentBdtMonths(12);
 
   const { data, isLoading, isFetching, refetch } = useFetchDashboardQuery({
     startDate: "",
     endDate: "",
     paymentFilter: paymentChartFilter,
+    month: selectedMonth,
   });
 
   if (!data || isLoading) {
@@ -116,6 +123,73 @@ const App: React.FC = () => {
         </div>
       </div>
 
+      {/* Monthly Session Switcher Bar (BDT UTC+6) */}
+      <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-mono font-extrabold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <i className="fa-solid fa-calendar-days" />
+            MONTHLY SESSION:
+          </span>
+          <span className="text-xs font-mono font-bold text-white">
+            {data?.selectedMonthMeta?.label || "Current Month"}
+          </span>
+          {data?.selectedMonthMeta?.isCurrentMonth ? (
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-[2px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              LIVE MONTH (BDT)
+            </span>
+          ) : data?.selectedMonthMeta?.isAllTime ? (
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-[2px] bg-sky-500/15 text-sky-300 border border-sky-500/30">
+              LIFETIME TOTAL
+            </span>
+          ) : (
+            <span className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-[2px] bg-slate-800 text-slate-300 border border-slate-700">
+              ARCHIVED MONTH
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {monthOptions.slice(0, 4).map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => setSelectedMonth(m.value)}
+              className={`px-2.5 py-1 text-[10px] font-mono font-bold rounded-[2px] border cursor-pointer transition-colors ${
+                selectedMonth === m.value
+                  ? "bg-amber-500 text-black border-amber-500"
+                  : "bg-[#070b14] text-slate-300 border-[#1e293b] hover:border-amber-500/40"
+              }`}
+            >
+              {m.isCurrent ? `${m.shortLabel} (LIVE)` : m.shortLabel}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setSelectedMonth("ALL")}
+            className={`px-2.5 py-1 text-[10px] font-mono font-bold rounded-[2px] border cursor-pointer transition-colors ${
+              selectedMonth === "ALL"
+                ? "bg-amber-500 text-black border-amber-500"
+                : "bg-[#070b14] text-slate-300 border-[#1e293b] hover:border-amber-500/40"
+            }`}
+          >
+            ALL TIME
+          </button>
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            aria-label="Select Month"
+            className="h-7 px-2 text-[11px] font-mono font-semibold bg-[#070b14] text-slate-200 border border-[#1e293b] rounded-[2px] focus:outline-none focus:border-amber-400 cursor-pointer"
+          >
+            {monthOptions.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label} {m.isCurrent ? "(Current)" : ""}
+              </option>
+            ))}
+            <option value="ALL">All Time (Lifetime)</option>
+          </select>
+        </div>
+      </div>
+
       {/* Sub-Admin Agency Header OR Super Admin SoftAPI & APK Banners */}
       {isSubAdmin && data?.subAdminInfo ? (
         <SubAdminHeader info={data.subAdminInfo} />
@@ -139,6 +213,7 @@ const App: React.FC = () => {
         totalUserWalletBalance={data?.totalUserWalletBalance}
         subAdminInfo={data?.subAdminInfo}
         livePulse={pulse}
+        selectedMonthMeta={data?.selectedMonthMeta}
       />
 
       {/* Cashflow Charts + Top Played Casino Games */}
@@ -150,6 +225,7 @@ const App: React.FC = () => {
           </span>
           <div className="flex items-center gap-1 bg-[#070b14] p-0.5 border border-[#1e293b] rounded-[2px]">
             {[
+              { id: "selectedMonth", label: data?.selectedMonthMeta?.shortLabel?.toUpperCase() || "THIS MONTH" },
               { id: "7days", label: "7 DAYS" },
               { id: "lastMonth", label: "30 DAYS" },
               { id: "all", label: "ALL TIME" },
@@ -405,6 +481,15 @@ const App: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Monthly Performance & Accounting Ledger (6-Month BDT Comparison) */}
+      {data?.monthlyLedger && (
+        <MonthlyLedgerTable
+          ledger={data.monthlyLedger}
+          selectedMonth={selectedMonth}
+          onSelectMonth={setSelectedMonth}
+        />
+      )}
     </div>
   );
 };

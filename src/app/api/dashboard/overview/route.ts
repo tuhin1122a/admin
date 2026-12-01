@@ -3,6 +3,13 @@ import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import { getSubAgentBalanceSummary } from "@/lib/subAgentWallet";
 import {
+  getBdtMonthRange,
+  getBdtTodayStart,
+  getCurrentBdtYearMonth,
+  getRecentBdtMonths,
+} from "@/lib/bdtMonth";
+import { Prisma } from "@prisma/client";
+import {
   endOfYear,
   startOfYear,
   subDays,
@@ -83,11 +90,38 @@ export async function GET(req: NextRequest) {
 
     const startDateParam = searchParams.get("startDate");
     const endDateParam = searchParams.get("endDate");
+    const monthParam = (searchParams.get("month") || "").trim();
 
     const startDate = startDateParam ? new Date(startDateParam) : null;
     const endDate = endDateParam ? new Date(endDateParam) : null;
 
     const now = new Date();
+    const currentBdtYm = getCurrentBdtYearMonth(now);
+    const isAllTimeMonth = monthParam.toUpperCase() === "ALL";
+    const monthRange = isAllTimeMonth
+      ? null
+      : getBdtMonthRange(monthParam || currentBdtYm);
+
+    const selectedMonthMeta = isAllTimeMonth
+      ? {
+          month: "ALL",
+          label: "All Time (Lifetime)",
+          shortLabel: "All Time",
+          isCurrentMonth: false,
+          isAllTime: true,
+        }
+      : {
+          month: monthRange!.yearMonth,
+          label: monthRange!.label,
+          shortLabel: monthRange!.shortLabel,
+          isCurrentMonth: monthRange!.yearMonth === currentBdtYm,
+          isAllTime: false,
+        };
+
+    const monthDateWhere = monthRange
+      ? { createdAt: { gte: monthRange.start, lte: monthRange.end } }
+      : {};
+
     const last7Days = subDays(now, 7);
     const last30Days = subDays(now, 30);
 
@@ -101,6 +135,10 @@ export async function GET(req: NextRequest) {
         ...baseUserWhere,
         createdAt: { gte: last30Days },
       }),
+      selectedMonth: await countUsers({
+        ...baseUserWhere,
+        ...monthDateWhere,
+      }),
       allTime: await countUsers(baseUserWhere),
     };
 
@@ -113,6 +151,11 @@ export async function GET(req: NextRequest) {
       last30Days: await countUsers({
         ...baseUserWhere,
         createdAt: { gte: last30Days },
+        isBanned: false,
+      }),
+      selectedMonth: await countUsers({
+        ...baseUserWhere,
+        ...monthDateWhere,
         isBanned: false,
       }),
       allTime: await countUsers({ ...baseUserWhere, isBanned: false }),
@@ -129,6 +172,11 @@ export async function GET(req: NextRequest) {
         createdAt: { gte: last30Days },
         isBanned: true,
       }),
+      selectedMonth: await countUsers({
+        ...baseUserWhere,
+        ...monthDateWhere,
+        isBanned: true,
+      }),
       allTime: await countUsers({ ...baseUserWhere, isBanned: true }),
     };
 
@@ -141,6 +189,11 @@ export async function GET(req: NextRequest) {
       last30Days: await sumAmount(db.deposit, {
         ...baseDepositWhere,
         createdAt: { gte: last30Days },
+        status: "APPROVED",
+      }),
+      selectedMonth: await sumAmount(db.deposit, {
+        ...baseDepositWhere,
+        ...monthDateWhere,
         status: "APPROVED",
       }),
       allTime: await sumAmount(db.deposit, {
@@ -160,6 +213,11 @@ export async function GET(req: NextRequest) {
         createdAt: { gte: last30Days },
         status: "APPROVED",
       }),
+      selectedMonth: await sumAmount(db.withdraw, {
+        ...baseWithdrawWhere,
+        ...monthDateWhere,
+        status: "APPROVED",
+      }),
       allTime: await sumAmount(db.withdraw, {
         ...baseWithdrawWhere,
         status: "APPROVED",
@@ -177,6 +235,11 @@ export async function GET(req: NextRequest) {
         createdAt: { gte: last30Days },
         status: "PENDING",
       }),
+      selectedMonth: await sumAmount(db.withdraw, {
+        ...baseWithdrawWhere,
+        ...monthDateWhere,
+        status: "PENDING",
+      }),
       allTime: await sumAmount(db.withdraw, {
         ...baseWithdrawWhere,
         status: "PENDING",
@@ -192,6 +255,11 @@ export async function GET(req: NextRequest) {
       last30Days: await sumAmount(db.deposit, {
         ...baseDepositWhere,
         createdAt: { gte: last30Days },
+        status: "APPROVED",
+      }),
+      selectedMonth: await sumAmount(db.deposit, {
+        ...baseDepositWhere,
+        ...monthDateWhere,
         status: "APPROVED",
       }),
       allTime: await sumAmount(db.deposit, {
@@ -212,6 +280,7 @@ export async function GET(req: NextRequest) {
     const netAdminBalance = {
       last7Days: totalRevenue.last7Days - payoutsIssued.last7Days,
       last30Days: totalRevenue.last30Days - payoutsIssued.last30Days,
+      selectedMonth: totalRevenue.selectedMonth - payoutsIssued.selectedMonth,
       allTime: totalRevenue.allTime - payoutsIssued.allTime,
     };
 
@@ -229,7 +298,7 @@ export async function GET(req: NextRequest) {
     });
 
     // ── LIVE PULSE, CASINO BETTING METRICS, TOP GAMES & LIVE TICKERS ──
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const todayStart = getBdtTodayStart(now);
     const fifteenMinsAgo = new Date(now.getTime() - 15 * 60 * 1000);
     const baseBetWhere: any = isSubAdmin
       ? { user: { subAdminId: currentAdminId } }
@@ -241,6 +310,8 @@ export async function GET(req: NextRequest) {
       pendingDepAgg,
       pendingWdAgg,
       allBetAgg,
+      monthBetAgg,
+      monthDepBonusAgg,
       todayBetAgg,
       recentBetRows,
       recentDepRows,
@@ -303,13 +374,33 @@ export async function GET(req: NextRequest) {
         })),
       db.betHistory
         .aggregate({
+          where: { ...baseBetWhere, ...monthDateWhere },
+          _sum: { betAmount: true, winAmount: true },
+          _count: { id: true },
+        })
+        .catch(() => ({
+          _sum: { betAmount: 0, winAmount: 0 },
+          _count: { id: 0 },
+        })),
+      db.deposit
+        .aggregate({
+          where: {
+            ...baseDepositWhere,
+            ...monthDateWhere,
+            status: "APPROVED",
+          },
+          _sum: { bonus: true },
+        })
+        .catch(() => ({ _sum: { bonus: 0 } })),
+      db.betHistory
+        .aggregate({
           where: { ...baseBetWhere, createdAt: { gte: todayStart } },
           _sum: { betAmount: true, winAmount: true },
         })
         .catch(() => ({ _sum: { betAmount: 0, winAmount: 0 } })),
       db.betHistory
         .findMany({
-          where: baseBetWhere,
+          where: { ...baseBetWhere, ...monthDateWhere },
           orderBy: { createdAt: "desc" },
           take: 10,
           include: {
@@ -319,7 +410,7 @@ export async function GET(req: NextRequest) {
         .catch(() => []),
       db.deposit
         .findMany({
-          where: { ...baseDepositWhere, trxID: { not: null } },
+          where: { ...baseDepositWhere, ...monthDateWhere, trxID: { not: null } },
           orderBy: { createdAt: "desc" },
           take: 6,
           include: {
@@ -329,7 +420,7 @@ export async function GET(req: NextRequest) {
         .catch(() => []),
       db.withdraw
         .findMany({
-          where: baseWithdrawWhere,
+          where: { ...baseWithdrawWhere, ...monthDateWhere },
           orderBy: { createdAt: "desc" },
           take: 6,
           include: {
@@ -341,7 +432,7 @@ export async function GET(req: NextRequest) {
       db.betHistory
         .groupBy({
           by: ["gameName", "gameUid"],
-          where: baseBetWhere,
+          where: { ...baseBetWhere, ...monthDateWhere },
           _sum: { betAmount: true, winAmount: true },
           _count: { id: true },
           orderBy: { _sum: { betAmount: "desc" } },
@@ -360,6 +451,9 @@ export async function GET(req: NextRequest) {
     const todayWithdraws = Number(todayWdAgg._sum.amount ?? 0);
     const totalBetsTurnover = Number(allBetAgg._sum.betAmount ?? 0);
     const totalPlayerWins = Number(allBetAgg._sum.winAmount ?? 0);
+    const monthBetsTurnover = Number(monthBetAgg._sum.betAmount ?? 0);
+    const monthPlayerWins = Number(monthBetAgg._sum.winAmount ?? 0);
+    const monthDepositBonus = Number(monthDepBonusAgg._sum.bonus ?? 0);
     const todayBetsTurnover = Number(todayBetAgg._sum.betAmount ?? 0);
     const todayPlayerWins = Number(todayBetAgg._sum.winAmount ?? 0);
 
@@ -378,6 +472,11 @@ export async function GET(req: NextRequest) {
       totalPlayerWins,
       houseGamingEdge: Number((totalBetsTurnover - totalPlayerWins).toFixed(2)),
       totalRoundsPlayed: Number(allBetAgg._count.id ?? 0),
+      monthBetsTurnover,
+      monthPlayerWins,
+      monthHouseEdge: Number((monthBetsTurnover - monthPlayerWins).toFixed(2)),
+      monthRoundsPlayed: Number(monthBetAgg._count.id ?? 0),
+      monthDepositBonus,
       todayBetsTurnover,
       todayPlayerWins,
       todayHouseEdge: Number((todayBetsTurnover - todayPlayerWins).toFixed(2)),
@@ -482,14 +581,19 @@ export async function GET(req: NextRequest) {
     }
 
     // deposit and withdraw chart
-    const paymentFilter = searchParams.get("payment-filter") || "7days";
+    const paymentFilter = searchParams.get("payment-filter") || "selectedMonth";
     const year = searchParams.get("year");
 
     let fromDate: Date = new Date(0);
     let toDate: Date = new Date();
     let labels: string[] = [];
 
-    if (paymentFilter === "7days") {
+    if (paymentFilter === "selectedMonth" && monthRange) {
+      fromDate = monthRange.start;
+      toDate = monthRange.end;
+      const days = eachDayOfInterval({ start: fromDate, end: toDate });
+      labels = days.map((d) => format(d, "MMM dd"));
+    } else if (paymentFilter === "7days") {
       fromDate = subDays(toDate, 6);
       const days = eachDayOfInterval({ start: fromDate, end: toDate });
       labels = days.map((d) => format(d, "EEE"));
@@ -569,7 +673,9 @@ export async function GET(req: NextRequest) {
     }[] = [];
 
     const dayCount =
-      paymentFilter === "7days"
+      paymentFilter === "selectedMonth" && monthRange
+        ? monthRange.daysInMonth
+        : paymentFilter === "7days"
         ? 7
         : paymentFilter === "lastMonth"
         ? 30
@@ -580,7 +686,7 @@ export async function GET(req: NextRequest) {
     const allDatesSet = new Set<string>();
 
     // collect all unique dates in data for 'all'
-    if (paymentFilter === "all") {
+    if (paymentFilter === "all" || (paymentFilter === "selectedMonth" && !monthRange)) {
       deposits.forEach((d: any) =>
         allDatesSet.add(format(d.createdAt, "yyyy-MM-dd"))
       );
@@ -590,8 +696,12 @@ export async function GET(req: NextRequest) {
     }
 
     const datesToUse =
-      paymentFilter === "all"
+      paymentFilter === "all" || (paymentFilter === "selectedMonth" && !monthRange)
         ? Array.from(allDatesSet).sort()
+        : paymentFilter === "selectedMonth" && monthRange
+        ? Array.from({ length: monthRange.daysInMonth }, (_, i) =>
+            `${monthRange.yearMonth}-${String(i + 1).padStart(2, "0")}`
+          )
         : Array.from({ length: dayCount }, (_, i) =>
             format(subDays(toDate, dayCount - 1 - i), "yyyy-MM-dd")
           );
@@ -621,6 +731,107 @@ export async function GET(req: NextRequest) {
       });
     }
 
+    // Monthly Performance Ledger (Last 6 BDT months in UTC+6)
+    const recentMonths = getRecentBdtMonths(6, now);
+    const ledgerStart = getBdtMonthRange(recentMonths[recentMonths.length - 1].value).start;
+    const subAdminFilterSql =
+      isSubAdmin && currentAdminId
+        ? Prisma.sql`AND u."subAdminId" = ${currentAdminId}`
+        : Prisma.empty;
+    const userSubAdminSql =
+      isSubAdmin && currentAdminId
+        ? Prisma.sql`AND "subAdminId" = ${currentAdminId}`
+        : Prisma.empty;
+
+    const [depMonths, wdMonths, betMonths, userMonths] = await Promise.all([
+      db.$queryRaw<
+        Array<{ ym: string; deposits: number; deposit_bonus: number; dep_count: number }>
+      >(
+        Prisma.sql`
+          SELECT to_char((d."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM') AS ym,
+                 COALESCE(SUM(d."amount"), 0)::float AS deposits,
+                 COALESCE(SUM(d."bonus"), 0)::float AS deposit_bonus,
+                 COUNT(*)::int AS dep_count
+          FROM "Deposit" d
+          JOIN "User" u ON d."userId" = u."id"
+          WHERE d."status" = 'APPROVED'
+            AND d."createdAt" >= ${ledgerStart}
+            ${subAdminFilterSql}
+          GROUP BY 1
+        `
+      ).catch(() => []),
+      db.$queryRaw<Array<{ ym: string; withdraws: number; wd_count: number }>>(
+        Prisma.sql`
+          SELECT to_char((w."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM') AS ym,
+                 COALESCE(SUM(w."amount"), 0)::float AS withdraws,
+                 COUNT(*)::int AS wd_count
+          FROM "Withdraw" w
+          JOIN "User" u ON w."userId" = u."id"
+          WHERE w."status" = 'APPROVED'
+            AND w."createdAt" >= ${ledgerStart}
+            ${subAdminFilterSql}
+          GROUP BY 1
+        `
+      ).catch(() => []),
+      db.$queryRaw<
+        Array<{ ym: string; total_bet: number; total_win: number; rounds: number }>
+      >(
+        Prisma.sql`
+          SELECT to_char((b."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM') AS ym,
+                 COALESCE(SUM(b."betAmount"), 0)::float AS total_bet,
+                 COALESCE(SUM(b."winAmount"), 0)::float AS total_win,
+                 COUNT(*)::int AS rounds
+          FROM "BetHistory" b
+          JOIN "User" u ON b."userId" = u."id"
+          WHERE b."createdAt" >= ${ledgerStart}
+            ${subAdminFilterSql}
+          GROUP BY 1
+        `
+      ).catch(() => []),
+      db.$queryRaw<Array<{ ym: string; new_users: number }>>(
+        Prisma.sql`
+          SELECT to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM') AS ym,
+                 COUNT(*)::int AS new_users
+          FROM "User"
+          WHERE "createdAt" >= ${ledgerStart}
+            ${userSubAdminSql}
+          GROUP BY 1
+        `
+      ).catch(() => []),
+    ]);
+
+    const depMap = new Map(depMonths.map((r) => [r.ym, r]));
+    const wdMap = new Map(wdMonths.map((r) => [r.ym, r]));
+    const betMap = new Map(betMonths.map((r) => [r.ym, r]));
+    const userMap = new Map(userMonths.map((r) => [r.ym, r]));
+
+    const monthlyLedger = recentMonths.map((m) => {
+      const d = depMap.get(m.value);
+      const w = wdMap.get(m.value);
+      const b = betMap.get(m.value);
+      const u = userMap.get(m.value);
+      const dep = Number(d?.deposits ?? 0);
+      const wd = Number(w?.withdraws ?? 0);
+      const tb = Number(b?.total_bet ?? 0);
+      const tw = Number(b?.total_win ?? 0);
+      return {
+        month: m.value,
+        label: m.shortLabel,
+        isCurrent: m.isCurrent,
+        deposits: dep,
+        depositCount: Number(d?.dep_count ?? 0),
+        depositBonus: Number(d?.deposit_bonus ?? 0),
+        withdraws: wd,
+        withdrawCount: Number(w?.wd_count ?? 0),
+        netCash: Number((dep - wd).toFixed(2)),
+        totalBet: tb,
+        totalWin: tw,
+        casinoGgr: Number((tb - tw).toFixed(2)),
+        rounds: Number(b?.rounds ?? 0),
+        newUsers: Number(u?.new_users ?? 0),
+      };
+    });
+
     // Final response
     return NextResponse.json({
       totalUsers,
@@ -638,6 +849,8 @@ export async function GET(req: NextRequest) {
       recentBets,
       recentCashier,
       recentTransactions,
+      selectedMonthMeta,
+      monthlyLedger,
       depositWithdraw: {
         filter: paymentFilter,
         from: fromDate,
