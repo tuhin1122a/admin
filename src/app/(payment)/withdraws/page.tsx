@@ -76,6 +76,7 @@ const Withdraws: React.FC = () => {
       if (response?.success) {
         setIsModalOpen(false);
         setSelectedWithdraw(null);
+        setMessage("");
       }
       return response.success;
     };

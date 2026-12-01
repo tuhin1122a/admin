@@ -143,8 +143,15 @@ export const PUT = async (req: Request) => {
     const currentRole = (session.user as any)?.role;
     const currentAdminId = session.user.id;
 
-    const { withdrawId, actionType } =
-      (await req.json()) as WithdrawApprovalInput;
+    const { withdrawId, actionType, message, remark, reason, note } =
+      (await req.json()) as WithdrawApprovalInput & {
+        remark?: string;
+        reason?: string;
+        note?: string;
+      };
+    const cleanRemark = String(
+      message || remark || reason || note || ""
+    ).trim();
 
     const withdraw = await db.withdraw.findUnique({
       where: { id: withdrawId },
@@ -193,6 +200,19 @@ export const PUT = async (req: Request) => {
         });
       }
 
+      if (cleanRemark) {
+        await tx.siteConfig
+          .upsert({
+            where: { key: `WITHDRAW_REMARK_${withdrawId}` },
+            update: { value: cleanRemark },
+            create: {
+              key: `WITHDRAW_REMARK_${withdrawId}`,
+              value: cleanRemark,
+            },
+          })
+          .catch(() => {});
+      }
+
       await tx.notification
         .create({
           data: {
@@ -203,9 +223,17 @@ export const PUT = async (req: Request) => {
                 : "Withdrawal Rejected & Refunded",
             description:
               actionType === "approve"
-                ? `Your withdrawal of ৳${Number(withdraw.amount).toFixed(2)} has been approved and sent.`
+                ? `Your withdrawal of ৳${Number(withdraw.amount).toFixed(2)} has been approved and sent.${cleanRemark ? ` Note: ${cleanRemark}` : ""}`
+                : cleanRemark
+                ? `Your withdrawal of ৳${Number(withdraw.amount).toFixed(2)} was rejected and refunded. Reason: ${cleanRemark}`
                 : `Your withdrawal of ৳${Number(withdraw.amount).toFixed(2)} was rejected and refunded to your wallet.`,
             icon: "MONEY",
+            metadata: {
+              withdrawId,
+              ...(cleanRemark
+                ? { remark: cleanRemark, reason: cleanRemark }
+                : {}),
+            },
           },
         })
         .catch(() => {});
