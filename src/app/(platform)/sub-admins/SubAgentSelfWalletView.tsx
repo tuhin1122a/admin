@@ -6,33 +6,12 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Copy,
-  CreditCard,
-  PlusCircle,
-  RefreshCw,
-  Settings,
-} from "lucide-react";
-import { getOfficialWalletLogo } from "@/lib/walletLogos";
+import { RefreshCw, Settings } from "lucide-react";
 import { SubAdminItem } from "./types";
 import { SubAgentWalletSummaryCards } from "./components/SubAgentWalletSummaryCards";
 import { SubAgentTopupHistoryTable } from "./components/SubAgentTopupHistoryTable";
+import { SubAgentPaymentNumbersCard } from "./components/SubAgentPaymentNumbersCard";
+import { SubAgentBuyBalanceCard } from "./components/SubAgentBuyBalanceCard";
 
 interface SubAgentSelfWalletViewProps {
   myAgent?: SubAdminItem;
@@ -162,216 +141,35 @@ export default function SubAgentSelfWalletView({
       <SubAgentWalletSummaryCards bal={bal} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <Card className="bg-gray-900/90 border-gray-800">
-          <CardHeader>
-            <CardTitle className="text-base text-white flex items-center gap-2">
-              <CreditCard className="w-5 h-5 text-emerald-400" />
-              <span>Super Admin Payment Numbers</span>
-            </CardTitle>
-            <CardDescription className="text-xs text-gray-400">
-              Send money to any number below and submit the TrxID to buy credit
-              balance.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {paymentMethods.map((pm) => (
-              <div
-                key={pm.id}
-                onClick={() => setBuyMethodId(pm.id)}
-                className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                  buyMethodId === pm.id
-                    ? "bg-emerald-500/15 border-emerald-500/50"
-                    : "bg-gray-950 border-gray-800"
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-9 h-6 rounded-[2px] bg-white p-0.5 flex items-center justify-center shrink-0">
-                      <img
-                        src={getOfficialWalletLogo(pm.provider)}
-                        alt={pm.provider}
-                        className="w-full h-full object-contain"
-                      />
-                    </div>
-                    <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs">
-                      {pm.provider}
-                    </Badge>
-                  </div>
-                  <span className="text-[11px] text-gray-400">{pm.type}</span>
-                </div>
-                <div className="flex items-center justify-between mt-2">
-                  <span className="text-base font-bold font-mono text-white">
-                    {pm.number}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleCopyText(
-                        pm.number,
-                        `Copied ${pm.provider}: ${pm.number}`
-                      );
-                    }}
-                    className="h-7 px-2 text-xs text-emerald-400"
-                  >
-                    <Copy className="w-3.5 h-3.5 mr-1" /> Copy
-                  </Button>
-                </div>
-              </div>
-            ))}
-            {myAgent && (
-              <div className="p-3 rounded-xl bg-blue-950/30 border border-blue-500/30 space-y-1.5 mt-4">
-                <div className="text-xs font-semibold text-blue-300">
-                  Your Player Registration Link:
-                </div>
-                <div className="text-[11px] font-mono text-white bg-gray-950 p-2 rounded border border-gray-800 truncate">
-                  {myAgent.referralLink}
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() =>
-                    handleCopyText(
-                      myAgent.referralLink,
-                      "Referral link copied!"
-                    )
-                  }
-                  className="w-full h-8 text-xs bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
-                >
-                  Copy Referral Link
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-2 bg-gray-900/90 border-gray-800">
-          <CardHeader>
-            <CardTitle className="text-base sm:text-lg text-white">
-              Buy Agent Credit Balance (Self Top-Up)
-            </CardTitle>
-            <CardDescription className="text-xs text-gray-400">
-              Select a package (e.g. Pay ৳3,000 → Get ৳10,000 Credit Balance)
-              and submit your TrxID.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubAgentBuyBalance} className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                {packages.map((pkg) => (
-                  <button
-                    type="button"
-                    key={pkg.id}
-                    onClick={() => {
-                      setSelectedPkgId(pkg.id);
-                      setBuyPayAmount(String(pkg.payAmount));
-                      setBuyCreditAmount(String(pkg.creditAmount));
-                    }}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                      selectedPkgId === pkg.id
-                        ? "bg-emerald-500/20 border-emerald-500 text-white"
-                        : "bg-gray-950 border-gray-800 text-gray-300"
-                    }`}
-                  >
-                    <div className="text-[10px] text-amber-300 font-semibold uppercase">
-                      {pkg.label || "Package"}
-                    </div>
-                    <div className="text-sm font-extrabold text-emerald-400 font-mono mt-0.5">
-                      Get ৳{Number(pkg.creditAmount).toLocaleString()}
-                    </div>
-                    <div className="text-xs text-gray-300 font-mono mt-0.5">
-                      Pay: ৳{Number(pkg.payAmount).toLocaleString()}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs text-gray-300">
-                    Amount You Paid (BDT ৳)
-                  </Label>
-                  <Input
-                    type="number"
-                    value={buyPayAmount}
-                    onChange={(e) => setBuyPayAmount(e.target.value)}
-                    className="mt-1 bg-gray-950 border-gray-800 font-mono text-amber-300 font-bold"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs text-gray-300">
-                    Credit Balance to Receive (BDT ৳)
-                  </Label>
-                  <Input
-                    type="number"
-                    value={buyCreditAmount}
-                    onChange={(e) => setBuyCreditAmount(e.target.value)}
-                    className="mt-1 bg-gray-950 border-gray-800 font-mono text-emerald-400 font-bold"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-xs text-gray-300">
-                    Super Admin Number *
-                  </Label>
-                  <Select value={buyMethodId} onValueChange={setBuyMethodId}>
-                    <SelectTrigger className="mt-1 bg-gray-950 border-gray-800 text-xs">
-                      <SelectValue placeholder="Select number" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-gray-900 border-gray-800">
-                      {paymentMethods.map((pm) => (
-                        <SelectItem key={pm.id} value={pm.id}>
-                          {pm.provider} — {pm.number}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <Label className="text-xs text-gray-300">
-                    Your Sender Number *
-                  </Label>
-                  <Input
-                    required
-                    placeholder="017XXXXXXXX"
-                    value={buySenderNumber}
-                    onChange={(e) => setBuySenderNumber(e.target.value)}
-                    className="mt-1 bg-gray-950 border-gray-800 font-mono"
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs text-gray-300">
-                    Transaction ID (TrxID) *
-                  </Label>
-                  <Input
-                    required
-                    placeholder="e.g. BDL8X92K1M"
-                    value={buyTrxId}
-                    onChange={(e) => setBuyTrxId(e.target.value.toUpperCase())}
-                    className="mt-1 bg-gray-950 border-gray-800 font-mono uppercase"
-                  />
-                </div>
-              </div>
-
-              <Button
-                type="submit"
-                disabled={submittingTopup || paymentMethods.length === 0}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
-              >
-                <PlusCircle className="w-4 h-4 mr-1.5" />
-                {submittingTopup
-                  ? "Submitting..."
-                  : `Submit Top-Up Request (Get ৳${Number(
-                      buyCreditAmount || 0
-                    ).toLocaleString()})`}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
+        <SubAgentPaymentNumbersCard
+          myAgent={myAgent}
+          paymentMethods={paymentMethods}
+          buyMethodId={buyMethodId}
+          onSelectMethod={setBuyMethodId}
+          onCopy={handleCopyText}
+        />
+        <SubAgentBuyBalanceCard
+          packages={packages}
+          paymentMethods={paymentMethods}
+          selectedPkgId={selectedPkgId}
+          buyPayAmount={buyPayAmount}
+          buyCreditAmount={buyCreditAmount}
+          buyMethodId={buyMethodId}
+          buySenderNumber={buySenderNumber}
+          buyTrxId={buyTrxId}
+          submittingTopup={submittingTopup}
+          onSelectPackage={(pkg) => {
+            setSelectedPkgId(pkg.id);
+            setBuyPayAmount(String(pkg.payAmount));
+            setBuyCreditAmount(String(pkg.creditAmount));
+          }}
+          onChangePayAmount={setBuyPayAmount}
+          onChangeCreditAmount={setBuyCreditAmount}
+          onChangeMethodId={setBuyMethodId}
+          onChangeSenderNumber={setBuySenderNumber}
+          onChangeTrxId={setBuyTrxId}
+          onSubmit={handleSubAgentBuyBalance}
+        />
       </div>
 
       <SubAgentTopupHistoryTable requests={myRequests} />
