@@ -115,7 +115,7 @@ const Menu = ({ isOpen = false, onClose }: MenuProps) => {
           </div>
         </div>
 
-        <nav className="p-2 pb-16 lg:pb-6 space-y-1.5">
+        <nav className="p-2.5 pb-16 lg:pb-6 space-y-2">
           {sections.map((section) => {
             const isCollapsed = Boolean(collapsedMap[section.category]);
             const hasActiveChild = section.items.some(
@@ -125,12 +125,12 @@ const Menu = ({ isOpen = false, onClose }: MenuProps) => {
             return (
               <div
                 key={section.category}
-                className="rounded-[3px] border border-[#1e293b]/70 bg-[#0c1220]/60 overflow-hidden"
+                className="rounded-[4px] border border-[#1e293b]/80 bg-[#0c1220]/80 overflow-hidden"
               >
                 <button
                   type="button"
                   onClick={() => toggleSection(section.category)}
-                  className={`w-full px-2.5 py-2 flex items-center justify-between text-left transition-colors cursor-pointer select-none ${
+                  className={`w-full px-3 py-2 flex items-center justify-between text-left transition-colors cursor-pointer select-none ${
                     hasActiveChild
                       ? "bg-[#131c2e] text-amber-400"
                       : "hover:bg-[#111827] text-slate-300"
@@ -142,7 +142,7 @@ const Menu = ({ isOpen = false, onClose }: MenuProps) => {
                         hasActiveChild ? "text-amber-400" : "text-slate-500"
                       }`}
                     />
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider truncate">
+                    <span className="text-[11px] font-bold uppercase tracking-wider truncate">
                       {section.category}
                     </span>
                   </span>
@@ -159,7 +159,7 @@ const Menu = ({ isOpen = false, onClose }: MenuProps) => {
                 </button>
 
                 {!isCollapsed && (
-                  <ul className="p-1.5 pt-0.5 space-y-0.5 border-t border-[#1e293b]/50">
+                  <ul className="p-1.5 space-y-0.5 border-t border-[#1e293b]/60">
                     {section.items.map((item) => {
                       const isActive = pathname === item.link;
                       const Icon = item.icon;
@@ -168,9 +168,9 @@ const Menu = ({ isOpen = false, onClose }: MenuProps) => {
                           <Link
                             href={item.link}
                             onClick={() => onClose && onClose()}
-                            className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-[2px] text-xs font-medium transition-all ${
+                            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-[3px] text-[13px] font-medium transition-all ${
                               isActive
-                                ? "bg-amber-500/15 text-amber-400 border-l-2 border-amber-400 font-bold"
+                                ? "bg-amber-500/15 text-amber-400 border-l-2 border-amber-400 font-semibold"
                                 : "text-slate-300 hover:bg-[#131c2e] hover:text-white"
                             }`}
                           >

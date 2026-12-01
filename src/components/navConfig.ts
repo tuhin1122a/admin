@@ -34,17 +34,17 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
   if (isSubAdmin) {
     return [
       {
-        category: "COMMAND CENTER",
+        category: "DASHBOARD",
         icon: "fa-gauge-high",
         items: [
-          { label: "Agency Overview", link: "/", icon: MdDashboard },
+          { label: "Dashboard", link: "/", icon: MdDashboard },
           {
-            label: "My Statement Ledger",
+            label: "My Statement",
             link: "/my-statement",
             icon: MdOutlineAccountBalanceWallet,
           },
           {
-            label: "Buy Agent Credit",
+            label: "Buy Balance",
             link: "/sub-admins",
             icon: FaCoins,
             badge: "WALLET",
@@ -52,56 +52,60 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
         ],
       },
       {
-        category: "CASHIER & BANKING",
+        category: "DEPOSIT & WITHDRAW",
         icon: "fa-building-columns",
         items: [
           {
-            label: "Player Deposits",
+            label: "Deposits",
             link: "/deposits",
             icon: PiHandDepositFill,
           },
           {
-            label: "Player Withdraws",
+            label: "Withdraws",
             link: "/withdraws",
             icon: PiHandWithdrawFill,
           },
-          { label: "My Banking Numbers", link: "/add-banking", icon: CiBank },
+          {
+            label: "My Payment Numbers",
+            link: "/add-banking",
+            icon: CiBank,
+          },
         ],
       },
       {
-        category: "PLAYERS & BETS",
+        category: "USERS & GAMES",
         icon: "fa-users",
         items: [
-          { label: "All My Players", link: "/users", icon: HiMiniUsers },
+          { label: "My Users", link: "/users", icon: HiMiniUsers },
           {
-            label: "Live Active Players",
+            label: "Live Playing Users",
             link: "/active-users",
             icon: IoGameController,
             badge: "LIVE",
           },
           {
-            label: "Casino Bet History",
+            label: "Bet History",
             link: "/bet-history",
             icon: IoGameController,
           },
           {
-            label: "Player Bonus Config",
+            label: "Bonus Settings",
             link: "/bonus-missions",
             icon: FaGift,
           },
         ],
       },
       {
-        category: "ACCOUNT & SUPPORT",
+        category: "ACCOUNT",
         icon: "fa-user-gear",
         items: [
-          { label: "Profile Account", link: "/account", icon: MdAccountCircle },
+          { label: "My Profile", link: "/account", icon: MdAccountCircle },
           {
-            label: "Change Password",
+            label: "Password",
             link: "/account/password",
             icon: PiPasswordBold,
           },
-          { label: "Support Line", link: "/support", icon: IoChatbubbles },
+          { label: "Live Support", link: "/support", icon: IoChatbubbles },
         ],
       },
     ];
@@ -109,52 +113,52 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
 
   return [
     {
-      category: "COMMAND CENTER",
+      category: "DASHBOARD",
       icon: "fa-gauge-high",
       items: [
-        { label: "Live Sportsbook & Casino", link: "/", icon: MdDashboard },
+        { label: "Dashboard", link: "/", icon: MdDashboard },
         {
-          label: "Master Statement",
+          label: "My Statement",
           link: "/my-statement",
           icon: MdOutlineAccountBalanceWallet,
         },
       ],
     },
     {
-      category: "CASHIER & TREASURY",
+      category: "DEPOSIT & WITHDRAW",
       icon: "fa-building-columns",
       items: [
         {
-          label: "Player Deposits",
+          label: "Deposits",
           link: "/deposits",
           icon: PiHandDepositFill,
         },
         {
-          label: "Player Withdrawals",
+          label: "Withdraws",
           link: "/withdraws",
           icon: PiHandWithdrawFill,
         },
         {
-          label: "Direct User Recharge",
+          label: "Add User Balance",
           link: "/recharge",
           icon: MdOutlineAccountBalanceWallet,
         },
-        { label: "Banking Gateways", link: "/add-banking", icon: CiBank },
+        { label: "Payment Numbers", link: "/add-banking", icon: CiBank },
       ],
     },
     {
-      category: "PLAYERS & AGENTS",
+      category: "USERS & AGENTS",
       icon: "fa-users",
       items: [
-        { label: "All Players", link: "/users", icon: HiMiniUsers },
+        { label: "All Users", link: "/users", icon: HiMiniUsers },
         {
-          label: "Live Active & GGR",
+          label: "Live Playing Users",
           link: "/active-users",
           icon: IoGameController,
           badge: "LIVE",
         },
         {
-          label: "Sub-Admins (Agents)",
+          label: "Sub-Admins",
           link: "/sub-admins",
           icon: FaCoins,
           badge: "CREDIT",
@@ -162,50 +166,50 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
       ],
     },
     {
-      category: "CASINO & GGR ENGINE",
+      category: "GAMES & API",
       icon: "fa-dice",
       items: [
         {
-          label: "Casino Bet History",
+          label: "Bet History",
           link: "/bet-history",
           icon: IoGameController,
         },
         {
-          label: "Games & Providers",
+          label: "Game List",
           link: "/games-management",
           icon: IoGameController,
         },
-        { label: "SoftAPI & GGR Wallet", link: "/casino-api", icon: IoMdCode },
+        { label: "Casino API", link: "/casino-api", icon: IoMdCode },
         {
-          label: "9xBaji GGR Billing",
+          label: "GGR Billing",
           link: "/9xbaji-ggr",
           icon: FaCoins,
           badge: "17%",
         },
-        { label: "SoftAPI Webhook Logs", link: "/softapi-logs", icon: IoMdCode },
+        { label: "API Logs", link: "/softapi-logs", icon: IoMdCode },
       ],
     },
     {
-      category: "PROMOTIONS & PLATFORM",
+      category: "BONUS & SETTINGS",
       icon: "fa-bullhorn",
       items: [
         {
-          label: "Bonus & Mission Engine",
+          label: "Bonus Settings",
           link: "/bonus-missions",
           icon: FaCoins,
         },
-        { label: "Promotions & Wheel", link: "/promotions", icon: FaGift },
-        { label: "Banners & Sliders", link: "/banners", icon: FaImage },
-        { label: "Site Limits & Config", link: "/site", icon: BiWorld },
-        { label: "APK Version Control", link: "/app-version", icon: FaMobile },
-        { label: "Support Line", link: "/support", icon: IoChatbubbles },
+        { label: "Promotions", link: "/promotions", icon: FaGift },
+        { label: "Banners", link: "/banners", icon: FaImage },
+        { label: "Site Settings", link: "/site", icon: BiWorld },
+        { label: "App Update", link: "/app-version", icon: FaMobile },
+        { label: "Live Support", link: "/support", icon: IoChatbubbles },
       ],
     },
     {
-      category: "OPERATOR ACCOUNT",
+      category: "ACCOUNT",
       icon: "fa-user-shield",
       items: [
-        { label: "Admin Profile", link: "/account", icon: MdAccountCircle },
+        { label: "My Profile", link: "/account", icon: MdAccountCircle },
         { label: "Password", link: "/account/password", icon: PiPasswordBold },
         { label: "Email", link: "/account/email", icon: MdEmail },
       ],
