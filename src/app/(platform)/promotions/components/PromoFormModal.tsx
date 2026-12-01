@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { FaGift, FaSave, FaSearch, FaTimes, FaUsers } from "react-icons/fa";
+import { FaGift, FaSave, FaTimes } from "react-icons/fa";
+import { PromoTargetAudienceSection } from "./PromoTargetAudienceSection";
 
 interface Props {
   isOpen: boolean;
@@ -44,7 +45,11 @@ export function PromoFormModal({
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-border bg-muted/40">
           <h3 className="text-base font-black text-white flex items-center gap-2">
             <FaGift className="text-yellow-400" />
-            <span>{editingPromo ? "Edit Promotion Offer" : "Create New Promotion Offer"}</span>
+            <span>
+              {editingPromo
+                ? "Edit Promotion Offer"
+                : "Create New Promotion Offer"}
+            </span>
           </h3>
           <button
             onClick={onClose}
@@ -54,7 +59,10 @@ export function PromoFormModal({
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
+        <form
+          onSubmit={onSubmit}
+          className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs"
+        >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-muted-foreground font-bold uppercase tracking-wider mb-1">
@@ -65,7 +73,9 @@ export function PromoFormModal({
                 required
                 placeholder="e.g. Welcome Bonus 500 BDT"
                 value={formData.title}
-                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, title: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -78,7 +88,9 @@ export function PromoFormModal({
                 type="text"
                 placeholder="e.g. Welcome Offer / VIP Booster"
                 value={formData.context}
-                onChange={(e) => setFormData({ ...formData, context: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, context: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -91,7 +103,9 @@ export function PromoFormModal({
               </label>
               <select
                 value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, category: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500 cursor-pointer"
               >
                 {categories
@@ -112,7 +126,9 @@ export function PromoFormModal({
                 type="text"
                 placeholder="e.g. 100% BONUS"
                 value={formData.badge}
-                onChange={(e) => setFormData({ ...formData, badge: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, badge: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -125,7 +141,9 @@ export function PromoFormModal({
                 type="text"
                 placeholder="e.g. 1x Turnover"
                 value={formData.turnover}
-                onChange={(e) => setFormData({ ...formData, turnover: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, turnover: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -140,7 +158,9 @@ export function PromoFormModal({
                 type="text"
                 placeholder="e.g. 500 BDT or Any Amount"
                 value={formData.minDeposit}
-                onChange={(e) => setFormData({ ...formData, minDeposit: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, minDeposit: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -151,7 +171,9 @@ export function PromoFormModal({
               </label>
               <select
                 value={formData.image}
-                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, image: e.target.value })
+                }
                 className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500 cursor-pointer"
               >
                 {presetImages.map((img) => (
@@ -172,7 +194,9 @@ export function PromoFormModal({
               required
               placeholder="Short card teaser description for players..."
               value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, description: e.target.value })
+              }
               className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -184,112 +208,34 @@ export function PromoFormModal({
             <textarea
               rows={5}
               value={formData.content}
-              onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+              onChange={(e) =>
+                setFormData({ ...formData, content: e.target.value })
+              }
               className="w-full px-3 py-2 bg-background border border-border rounded-xl text-white font-mono text-[11px] focus:outline-none focus:border-blue-500"
             />
           </div>
 
-          <div className="p-3.5 rounded-xl bg-background border border-border space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-extrabold text-white text-xs flex items-center gap-2">
-                <FaUsers className="text-blue-400" />
-                <span>Target Audience Setting</span>
-              </span>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="targetType"
-                    value="ALL"
-                    checked={formData.targetType === "ALL"}
-                    onChange={() => setFormData({ ...formData, targetType: "ALL" })}
-                    className="accent-blue-500"
-                  />
-                  <span className="text-white font-bold">All Players (Global)</span>
-                </label>
-
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="targetType"
-                    value="SPECIFIC"
-                    checked={formData.targetType === "SPECIFIC"}
-                    onChange={() => setFormData({ ...formData, targetType: "SPECIFIC" })}
-                    className="accent-purple-500"
-                  />
-                  <span className="text-purple-400 font-bold">Specific Players</span>
-                </label>
-              </div>
-            </div>
-
-            {formData.targetType === "SPECIFIC" && (
-              <div className="space-y-2 pt-2 border-t border-border">
-                <label className="block text-[11px] text-muted-foreground font-bold">
-                  Search and Select Players (by Phone, Player ID, or Name):
-                </label>
-                <div className="relative">
-                  <FaSearch className="absolute left-3 top-2.5 text-muted-foreground text-xs" />
-                  <input
-                    type="text"
-                    placeholder="Type phone or player ID..."
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 bg-card border border-border rounded-xl text-white text-xs focus:outline-none focus:border-purple-500"
-                  />
-
-                  {userResults.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-card border border-border rounded-xl shadow-xl z-20 divide-y divide-border">
-                      {userResults.map((u) => (
-                        <button
-                          key={u.id}
-                          type="button"
-                          onClick={() => onAddTargetUser(u)}
-                          className="w-full p-2.5 text-left hover:bg-muted/50 flex items-center justify-between text-xs transition-colors"
-                        >
-                          <div>
-                            <span className="font-bold text-white">{u.phone}</span>
-                            <span className="text-muted-foreground ml-2">ID: {u.playerId}</span>
-                          </div>
-                          <span className="text-[10px] text-purple-400 font-bold">+ Select</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {selectedUsers.length === 0 ? (
-                    <span className="text-[11px] text-yellow-400">
-                      ⚠️ No players selected yet. Search above to add specific players.
-                    </span>
-                  ) : (
-                    selectedUsers.map((u) => (
-                      <span
-                        key={u.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[11px] font-bold"
-                      >
-                        <span>{u.phone || u.playerId}</span>
-                        <button
-                          type="button"
-                          onClick={() => onRemoveTargetUser(u.id)}
-                          className="hover:text-red-400 ml-1"
-                        >
-                          <FaTimes size={10} />
-                        </button>
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <PromoTargetAudienceSection
+            targetType={formData.targetType}
+            onTargetTypeChange={(type) =>
+              setFormData({ ...formData, targetType: type })
+            }
+            userSearch={userSearch}
+            setUserSearch={setUserSearch}
+            userResults={userResults}
+            selectedUsers={selectedUsers}
+            onAddTargetUser={onAddTargetUser}
+            onRemoveTargetUser={onRemoveTargetUser}
+          />
 
           <div className="flex items-center justify-between pt-2">
             <label className="flex items-center gap-2 font-bold text-white cursor-pointer">
               <input
                 type="checkbox"
                 checked={formData.isActive}
-                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                onChange={(e) =>
+                  setFormData({ ...formData, isActive: e.target.checked })
+                }
                 className="w-4 h-4 accent-emerald-500 cursor-pointer"
               />
               <span>Active &amp; Visible to Players</span>
@@ -301,7 +247,10 @@ export function PromoFormModal({
                 type="number"
                 value={formData.sortOrder}
                 onChange={(e) =>
-                  setFormData({ ...formData, sortOrder: parseInt(e.target.value) || 0 })
+                  setFormData({
+                    ...formData,
+                    sortOrder: parseInt(e.target.value) || 0,
+                  })
                 }
                 className="w-16 px-2 py-1 bg-background border border-border rounded-lg text-white text-center"
               />
