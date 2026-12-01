@@ -76,6 +76,24 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Block manual withdrawal while player has an active live game round (< 2 min ago)
+    const activeSession = await db.gameSession.findFirst({
+      where: {
+        userId: user.id,
+        status: "ACTIVE",
+        updatedAt: { gte: new Date(Date.now() - 2 * 60 * 1000) },
+      },
+      select: { gameName: true },
+    });
+    if (activeSession) {
+      return NextResponse.json(
+        {
+          error: `Player is currently playing "${activeSession.gameName}". Please ask them to exit the game first before manual withdrawal.`,
+        },
+        { status: 400 }
+      );
+    }
+
     // Sub-Admin check: strictly require user.subAdminId === currentAdminId
     if (
       currentRole === "SUBADMIN" &&

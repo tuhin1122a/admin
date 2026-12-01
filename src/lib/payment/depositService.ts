@@ -89,7 +89,9 @@ export async function approveDepositTransaction(
   },
   depositId: string
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const cleanTrx = deposit.trxID ? deposit.trxID.trim() : "";
+  const cleanTrx = deposit.trxID
+    ? deposit.trxID.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 64)
+    : "";
   if (cleanTrx) {
     // Enforce strict uniqueness: TrxID cannot be approved more than once across all deposits
     const alreadyApproved = await db.deposit.findFirst({
@@ -107,22 +109,29 @@ export async function approveDepositTransaction(
     }
   }
 
-  const approved = await db.$transaction(
-    async (tx) => {
-      if (cleanTrx) {
-        const txDuplicate = await tx.deposit.findFirst({
-          where: {
-            trxID: { equals: cleanTrx, mode: "insensitive" },
-            status: "APPROVED",
-            id: { not: depositId },
-          },
-        });
-        if (txDuplicate) {
-          throw new Error(
-            `Transaction ID "${cleanTrx}" has already been approved.`
-          );
+  let approved = false;
+  try {
+    approved = await db.$transaction(
+      async (tx) => {
+        if (cleanTrx) {
+          const txDuplicate = await tx.deposit.findFirst({
+            where: {
+              trxID: { equals: cleanTrx, mode: "insensitive" },
+              status: "APPROVED",
+              id: { not: depositId },
+            },
+          });
+          if (txDuplicate) {
+            throw new Error(`DUPLICATE_TRX:${cleanTrx}`);
+          }
+          // Atomic PostgreSQL unique lock across Admin, Agent App, and SMS Auto-Match
+          await tx.siteConfig.create({
+            data: {
+              key: `APPROVED_TRX_${cleanTrx}`,
+              value: depositId,
+            },
+          });
         }
-      }
 
       // Conditional atomic status transition prevents double-crediting on concurrent clicks
       const statusUpdated = await tx.deposit.updateMany({
@@ -169,7 +178,20 @@ export async function approveDepositTransaction(
       return true;
     },
     { maxWait: 5000, timeout: 10000 }
-  );
+    );
+  } catch (err) {
+    if (
+      (err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === "P2002") ||
+      (err instanceof Error && err.message.startsWith("DUPLICATE_TRX:"))
+    ) {
+      return {
+        ok: false,
+        error: `Transaction ID "${cleanTrx}" has already been approved.`,
+      };
+    }
+    throw err;
+  }
 
   if (!approved) {
     return { ok: false, error: "This deposit has already been processed" };
