@@ -57,7 +57,7 @@ export default async function RootLayout({
           </StoreProvider>
         </SessionProvider>
 
-        <Toaster />
+        <Toaster position="top-center" />
       </body>
     </html>
   );
