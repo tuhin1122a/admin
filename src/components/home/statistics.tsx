@@ -8,6 +8,7 @@ import {
 } from "@/type/dashboard";
 import { useState } from "react";
 import Link from "next/link";
+import { SecondaryTelemetryStrip } from "./SecondaryTelemetryStrip";
 
 const fmtMoney = (n: number | undefined | null) =>
   `৳ ${Number(n ?? 0).toLocaleString("en-IN", {
@@ -21,7 +22,6 @@ const Statistics = ({
   bannedUsers,
   totalUsers,
   payoutsIssued,
-  pendingWithdrawals,
   netAdminBalance,
   totalUserWalletBalance,
   subAdminInfo,
@@ -42,7 +42,9 @@ const Statistics = ({
   selectedMonthMeta?: SelectedMonthMeta;
 }) => {
   const isAgent = Boolean(subAdminInfo?.isSubAdmin);
-  const [period, setPeriod] = useState<"selectedMonth" | "7days" | "all">("selectedMonth");
+  const [period, setPeriod] = useState<"selectedMonth" | "7days" | "all">(
+    "selectedMonth"
+  );
 
   const getVal = (stat?: PeriodStats) => {
     if (!stat) return 0;
@@ -55,8 +57,10 @@ const Statistics = ({
     ? "ALL TIME"
     : selectedMonthMeta?.shortLabel?.toUpperCase() || "THIS MONTH";
 
-  const showMonthlyCasino = period === "selectedMonth" && !selectedMonthMeta?.isAllTime;
+  const showMonthlyCasino =
+    period === "selectedMonth" && !selectedMonthMeta?.isAllTime;
   const show7DayCasino = period === "7days";
+
   const casinoTurnover = show7DayCasino
     ? livePulse?.last7DaysBetsTurnover ?? 0
     : showMonthlyCasino
@@ -81,13 +85,9 @@ const Statistics = ({
   const depositsVal = getVal(totalRevenue);
   const withdrawsVal = getVal(payoutsIssued);
   const netCashVal = getVal(netAdminBalance);
-  const totalPlayersVal = getVal(totalUsers);
-  const activePlayersVal = getVal(activeUsers);
-  const bannedPlayersVal = getVal(bannedUsers);
 
   return (
     <div className="space-y-3 mb-5">
-      {/* Section Header & Period Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0c1220] border border-[#1e293b] px-3.5 py-2 rounded-[3px]">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-[1px] bg-amber-400" />
@@ -121,9 +121,7 @@ const Statistics = ({
         </div>
       </div>
 
-      {/* ROW 1: 4 Primary Financial & Gaming Hero Terminals */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Card 1: Total Approved Deposits */}
         <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-emerald-500 rounded-[3px] p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
@@ -153,7 +151,6 @@ const Statistics = ({
           </div>
         </div>
 
-        {/* Card 2: Total Approved Withdrawals */}
         <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-rose-500 rounded-[3px] p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
@@ -184,7 +181,6 @@ const Statistics = ({
           </div>
         </div>
 
-        {/* Card 3: Net Cash Flow OR Sub-Agent Credit Balance */}
         {isAgent && subAdminInfo ? (
           <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-amber-400 rounded-[3px] p-3.5 flex flex-col justify-between">
             <div className="flex items-center justify-between">
@@ -260,7 +256,6 @@ const Statistics = ({
           </div>
         )}
 
-        {/* Card 4: Casino Turnover & House Win */}
         <div className="bg-[#0c1220] border border-[#1e293b] border-l-4 border-l-cyan-400 rounded-[3px] p-3.5 flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400">
@@ -276,9 +271,7 @@ const Statistics = ({
           <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 pt-2 border-t border-[#1e293b]/80">
             <span>
               Wins:{" "}
-              <strong className="text-white">
-                {fmtMoney(casinoWins)}
-              </strong>
+              <strong className="text-white">{fmtMoney(casinoWins)}</strong>
             </span>
             <span
               className={
@@ -294,67 +287,15 @@ const Statistics = ({
         </div>
       </div>
 
-      {/* ROW 2: 4 Compact Secondary Telemetry Strips */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-mono uppercase text-slate-400">
-              {isAgent ? "MY PLAYERS WALLET" : "PLAYERS WALLET LIABILITY"}
-            </div>
-            <div className="text-base sm:text-lg font-extrabold font-mono text-sky-400 mt-0.5">
-              {fmtMoney(totalUserWalletBalance)}
-            </div>
-          </div>
-          <i className="fa-solid fa-wallet text-sky-400/70 text-lg" />
-        </div>
-
-        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-mono uppercase text-slate-400">
-              {isAgent ? "MY REGISTERED PLAYERS" : "TOTAL REGISTERED PLAYERS"}
-            </div>
-            <div className="text-base sm:text-lg font-extrabold font-mono text-white mt-0.5">
-              {totalPlayersVal.toLocaleString()}{" "}
-              <span className="text-[11px] text-emerald-400 font-normal">
-                ({activePlayersVal} active)
-              </span>
-            </div>
-          </div>
-          <i className="fa-solid fa-users text-blue-400/70 text-lg" />
-        </div>
-
-        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-mono uppercase text-slate-400">
-              LIVE IN-GAME NOW (15M)
-            </div>
-            <div className="text-base sm:text-lg font-extrabold font-mono text-emerald-400 mt-0.5 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              {livePulse?.liveInGameCount ?? 0} Playing
-            </div>
-          </div>
-          <Link
-            href="/active-users"
-            className="text-[11px] font-mono text-amber-400 hover:underline"
-          >
-            View →
-          </Link>
-        </div>
-
-        <div className="bg-[#0c1220] border border-[#1e293b] rounded-[3px] px-3.5 py-2.5 flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-mono uppercase text-slate-400">
-              {isAgent ? "AGENCY NET P&L" : "SUSPENDED / BANNED"}
-            </div>
-            <div className="text-base sm:text-lg font-extrabold font-mono text-rose-400 mt-0.5">
-              {isAgent
-                ? fmtMoney(netCashVal)
-                : `${bannedPlayersVal.toLocaleString()} Accounts`}
-            </div>
-          </div>
-          <i className="fa-solid fa-shield-halved text-rose-400/70 text-lg" />
-        </div>
-      </div>
+      <SecondaryTelemetryStrip
+        isAgent={isAgent}
+        totalUserWalletBalance={totalUserWalletBalance}
+        totalPlayersVal={getVal(totalUsers)}
+        activePlayersVal={getVal(activeUsers)}
+        bannedPlayersVal={getVal(bannedUsers)}
+        netCashVal={netCashVal}
+        livePulse={livePulse}
+      />
     </div>
   );
 };
