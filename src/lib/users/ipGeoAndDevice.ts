@@ -136,29 +136,14 @@ export function getCategoryGgrRate(
   const prov = String(provider || "").trim().toUpperCase();
   const cat = String(category || "").trim().toLowerCase();
 
-  if (uid === "11539" || prov === "9W" || prov.includes("9WICKET")) {
+  // Exact IGAMINGAPIS contract rates: 9Wicket = 13.5%, all other casino/slot/live = 6%
+  if (
+    uid === "11539" ||
+    prov === "9W" ||
+    prov.includes("9WICKET") ||
+    cat.includes("9w")
+  ) {
     return 0.135;
-  }
-  if (prov.includes("IG ORIGINAL") || cat.includes("original")) {
-    return 0;
-  }
-  if (
-    cat.includes("live") ||
-    prov.includes("EVOLUTION") ||
-    prov.includes("EZUGI")
-  ) {
-    return 0.08;
-  }
-  if (cat.includes("sport")) {
-    return 0.07;
-  }
-  if (
-    cat.includes("crash") ||
-    cat.includes("arcade") ||
-    cat.includes("table") ||
-    cat.includes("fish")
-  ) {
-    return 0.065;
   }
   return 0.06;
 }

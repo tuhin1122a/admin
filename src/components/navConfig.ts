@@ -181,7 +181,13 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
         },
         { label: "Casino API", link: "/casino-api", icon: IoMdCode },
         {
-          label: "GGR Billing",
+          label: "GGR & Billing",
+          link: "/ggr-billing",
+          icon: FaCoins,
+          badge: "6%",
+        },
+        {
+          label: "9xBaji GGR Billing",
           link: "/9xbaji-ggr",
           icon: FaCoins,
           badge: "17%",
