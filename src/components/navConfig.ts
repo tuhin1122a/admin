@@ -105,7 +105,7 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
             link: "/account/password",
             icon: PiPasswordBold,
           },
-          { label: "Live Support", link: "/support", icon: IoChatbubbles },
+          { label: "Live Support", link: "/support", icon: IoChatbubbles, badge: "APP" },
         ],
       },
     ];
@@ -208,7 +208,7 @@ export const getGroupedNav = (isSubAdmin: boolean): NavSection[] => {
         { label: "Banners", link: "/banners", icon: FaImage },
         { label: "Site Settings", link: "/site", icon: BiWorld },
         { label: "App Update", link: "/app-version", icon: FaMobile },
-        { label: "Live Support", link: "/support", icon: IoChatbubbles },
+        { label: "Live Support", link: "/support", icon: IoChatbubbles, badge: "APP" },
       ],
     },
     {
