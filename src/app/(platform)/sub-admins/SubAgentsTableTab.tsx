@@ -76,9 +76,12 @@ export default function SubAgentsTableTab({
                 >
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-bold text-white text-sm">
+                      <Link
+                        href={`/sub-admins/${sub.id}`}
+                        className="font-bold text-white hover:text-amber-400 hover:underline text-sm transition-colors"
+                      >
                         {sub.name}
-                      </span>
+                      </Link>
                       <span className="text-xs text-gray-400 font-mono">
                         {sub.email}
                       </span>
@@ -160,6 +163,15 @@ export default function SubAgentsTableTab({
 
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1.5">
+                      <Link href={`/sub-admins/${sub.id}`}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 px-2.5 text-xs border-amber-500/40 text-amber-300 hover:bg-amber-500/10 font-semibold cursor-pointer"
+                        >
+                          Details
+                        </Button>
+                      </Link>
                       <Button
                         size="sm"
                         onClick={() => onOpenBalanceModal(sub)}
