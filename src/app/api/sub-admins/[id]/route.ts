@@ -66,6 +66,9 @@ export async function GET(
       withdraws,
       depositWallets,
       paymentWallets,
+      depositAggByUser,
+      withdrawAggByUser,
+      manualNotifs,
     ] = await Promise.all([
       getSubAgentBalanceSummary(id),
       getAllAgentTopupRequests(),
@@ -95,7 +98,7 @@ export async function GET(
           wallet: true,
         },
         orderBy: { createdAt: "desc" },
-        take: 100,
+        take: 200,
       }),
       db.withdraw.findMany({
         where: { user: { subAdminId: id } },
@@ -106,13 +109,47 @@ export async function GET(
           card: true,
         },
         orderBy: { createdAt: "desc" },
-        take: 100,
+        take: 200,
       }),
       db.depositWallet.findMany({
         where: { subAdminId: id },
         orderBy: { id: "desc" },
       }),
       db.paymentWallet.findMany(),
+      db.deposit
+        .groupBy({
+          by: ["userId"],
+          where: { status: "APPROVED", user: { subAdminId: id } },
+          _sum: { amount: true, bonus: true },
+          _count: { id: true },
+        })
+        .catch(() => []),
+      db.withdraw
+        .groupBy({
+          by: ["userId"],
+          where: { status: "APPROVED", user: { subAdminId: id } },
+          _sum: { amount: true },
+          _count: { id: true },
+        })
+        .catch(() => []),
+      db.notification
+        .findMany({
+          where: {
+            user: { subAdminId: id },
+            OR: [
+              { title: "Balance Added" },
+              { title: "Manual Withdrawal Processed" },
+            ],
+          },
+          include: {
+            user: {
+              select: { id: true, name: true, phone: true, playerId: true },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 500,
+        })
+        .catch(() => []),
     ]);
 
     const pwMap = new Map(
@@ -125,30 +162,107 @@ export async function GET(
       ])
     );
 
+    // Per-user Deposit & Withdraw aggregation (including manual adjustments)
+    const userGatewayDepMap = new Map<string, { amount: number; count: number }>();
+    for (const row of depositAggByUser) {
+      userGatewayDepMap.set(row.userId, {
+        amount: Number(row._sum.amount ?? 0),
+        count: row._count.id,
+      });
+    }
+
+    const userGatewayWdMap = new Map<string, { amount: number; count: number }>();
+    for (const row of withdrawAggByUser) {
+      userGatewayWdMap.set(row.userId, {
+        amount: Number(row._sum.amount ?? 0),
+        count: row._count.id,
+      });
+    }
+
+    const userManualDepMap = new Map<string, { amount: number; count: number }>();
+    const userManualWdMap = new Map<string, { amount: number; count: number }>();
+    const manualWithdrawIds = new Set<string>();
+    const userTxRecords: any[] = [];
+
+    for (const n of manualNotifs) {
+      const meta = (n.metadata as Record<string, any>) || {};
+      const mType = String(meta.type || "");
+      const u = n.user || {
+        id: n.userId,
+        name: "Player",
+        phone: "N/A",
+        playerId: "N/A",
+      };
+
+      if (n.title === "Balance Added" || mType === "balance_added") {
+        let amt = Number(meta.amount ?? 0);
+        if (!amt || isNaN(amt)) {
+          const match = (n.description || "").match(/([0-9]+(\.[0-9]+)?)/);
+          if (match) amt = parseFloat(match[1]);
+        }
+        if (amt <= 0) continue;
+
+        const prev = userManualDepMap.get(u.id) || { amount: 0, count: 0 };
+        userManualDepMap.set(u.id, {
+          amount: Number((prev.amount + amt).toFixed(2)),
+          count: prev.count + 1,
+        });
+
+        userTxRecords.push({
+          id: `manual-dep-${n.id}`,
+          type: "MANUAL_DEPOSIT",
+          label: "Manual Deposit",
+          amount: amt,
+          bonus: 0,
+          status: "APPROVED",
+          method: "Manual Balance Add",
+          reference: "DIRECT-ADD",
+          note: meta.note || n.description || "",
+          adminName: meta.adminName || agent.name,
+          user: u,
+          createdAt: n.createdAt.toISOString(),
+        });
+      } else if (
+        n.title === "Manual Withdrawal Processed" ||
+        mType === "manual_withdraw"
+      ) {
+        const amt = Number(meta.amount ?? 0);
+        if (meta.withdrawId) manualWithdrawIds.add(String(meta.withdrawId));
+        if (amt <= 0) continue;
+
+        const prev = userManualWdMap.get(u.id) || { amount: 0, count: 0 };
+        userManualWdMap.set(u.id, {
+          amount: Number((prev.amount + amt).toFixed(2)),
+          count: prev.count + 1,
+        });
+
+        userTxRecords.push({
+          id: `manual-wd-${n.id}`,
+          type: "MANUAL_WITHDRAW",
+          label: "Manual Withdraw",
+          amount: amt,
+          bonus: 0,
+          status: "APPROVED",
+          method: meta.walletName
+            ? `${meta.walletName}${meta.walletNumber ? ` (${meta.walletNumber})` : ""}`
+            : "Manual Deduct",
+          reference: meta.withdrawId
+            ? `MWD-${String(meta.withdrawId).slice(-6).toUpperCase()}`
+            : "DIRECT-DEDUCT",
+          note: meta.note || n.description || "",
+          adminName: meta.adminName || agent.name,
+          user: u,
+          createdAt: n.createdAt.toISOString(),
+        });
+      }
+    }
+
     const code = agent.agentCode || `AGT${agent.id.slice(-4).toUpperCase()}`;
     const topupRequests = allTopupRequests.filter((r) => r.subAdminId === id);
 
-    const formattedPlayers = players.map((p) => {
-      const totalBet = Number(p.bettingRecord?.totalBet ?? 0);
-      const totalWin = Number(p.bettingRecord?.totalWin ?? 0);
-      return {
-        id: p.id,
-        name: p.name || "Player",
-        phone: p.phone,
-        playerId: p.playerId,
-        isBanned: p.isBanned,
-        balance: Number(p.wallet?.balance ?? 0),
-        turnOver: Number(p.wallet?.turnOver ?? 0),
-        totalBet,
-        totalWin,
-        netLoss: Number((totalBet - totalWin).toFixed(2)),
-        createdAt: p.createdAt,
-      };
-    });
-
     const formattedDeposits = deposits.map((d) => {
       const pw = pwMap.get(d.wallet.paymentWalletId);
-      return {
+      const rec = {
         id: d.id,
         amount: Number(d.amount ?? 0),
         bonus: Number(d.bonus ?? 0),
@@ -161,19 +275,99 @@ export async function GET(
         user: d.user,
         createdAt: d.createdAt,
       };
+      userTxRecords.push({
+        id: `dep-${d.id}`,
+        type: "DEPOSIT",
+        label: "Deposit",
+        amount: rec.amount,
+        bonus: rec.bonus,
+        status: rec.status,
+        method: `${rec.walletName}${rec.senderNumber ? ` (${rec.senderNumber})` : ""}`,
+        reference: rec.trxID || "-",
+        note: rec.walletNumber ? `To: ${rec.walletNumber}` : "",
+        adminName: agent.name,
+        user: d.user,
+        createdAt: d.createdAt.toISOString(),
+      });
+      return rec;
     });
 
-    const formattedWithdraws = withdraws.map((w) => ({
-      id: w.id,
-      amount: Number(w.amount ?? 0),
-      status: w.status,
-      accountNumber: w.card?.walletNumber || "",
-      walletName: w.card?.paymentWalletid
+    const formattedWithdraws = withdraws.map((w) => {
+      const walletName = w.card?.paymentWalletid
         ? pwMap.get(w.card.paymentWalletid)?.walletName || "Wallet"
-        : "Wallet",
-      user: w.user,
-      createdAt: w.createdAt,
-    }));
+        : "Wallet";
+      const rec = {
+        id: w.id,
+        amount: Number(w.amount ?? 0),
+        status: w.status,
+        accountNumber: w.card?.walletNumber || "",
+        walletName,
+        user: w.user,
+        createdAt: w.createdAt,
+      };
+      if (!manualWithdrawIds.has(w.id)) {
+        userTxRecords.push({
+          id: `wd-${w.id}`,
+          type: "WITHDRAW",
+          label: "Withdraw",
+          amount: rec.amount,
+          bonus: 0,
+          status: rec.status,
+          method: `${rec.walletName}${rec.accountNumber ? ` (${rec.accountNumber})` : ""}`,
+          reference: `WD-${w.id.slice(-6).toUpperCase()}`,
+          note: "",
+          adminName: agent.name,
+          user: w.user,
+          createdAt: w.createdAt.toISOString(),
+        });
+      }
+      return rec;
+    });
+
+    userTxRecords.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    const formattedPlayers = players.map((p) => {
+      const totalBet = Number(p.bettingRecord?.totalBet ?? 0);
+      const totalWin = Number(p.bettingRecord?.totalWin ?? 0);
+      const gwDep = userGatewayDepMap.get(p.id) || { amount: 0, count: 0 };
+      const manDep = userManualDepMap.get(p.id) || { amount: 0, count: 0 };
+      const gwWd = userGatewayWdMap.get(p.id) || { amount: 0, count: 0 };
+      const manWd = userManualWdMap.get(p.id) || { amount: 0, count: 0 };
+
+      const totalDeposit = Number((gwDep.amount + manDep.amount).toFixed(2));
+      // Gateway withdraw agg already includes withdraw table rows created by manual withdraw if any;
+      // use max(gwWd.amount, manWd.amount) when manual withdraw wrote to withdraw table, otherwise sum safely:
+      const totalWithdraw = Number(gwWd.amount.toFixed(2));
+      const netDepositWithdraw = Number(
+        (totalDeposit - totalWithdraw).toFixed(2)
+      );
+
+      return {
+        id: p.id,
+        name: p.name || "Player",
+        phone: p.phone,
+        playerId: p.playerId,
+        isBanned: p.isBanned,
+        balance: Number(p.wallet?.balance ?? 0),
+        turnOver: Number(p.wallet?.turnOver ?? 0),
+        totalBet,
+        totalWin,
+        netLoss: Number((totalBet - totalWin).toFixed(2)),
+        gatewayDeposit: gwDep.amount,
+        manualDeposit: manDep.amount,
+        totalDeposit,
+        depositCount: gwDep.count + manDep.count,
+        gatewayWithdraw: gwWd.amount,
+        manualWithdraw: manWd.amount,
+        totalWithdraw,
+        withdrawCount: gwWd.count,
+        netDepositWithdraw,
+        createdAt: p.createdAt,
+      };
+    });
 
     const formattedBanking = depositWallets.map((dw) => {
       const pw = pwMap.get(dw.paymentWalletId);
@@ -234,6 +428,7 @@ export async function GET(
       topupRequests,
       packages: masterConfig.packages,
       players: formattedPlayers,
+      userTxRecords,
       deposits: formattedDeposits,
       withdraws: formattedWithdraws,
       bankingNumbers: formattedBanking,

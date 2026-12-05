@@ -84,6 +84,7 @@ export default function SubAgentDetailsPage() {
 
       <SubAgentDetailsTabs
         players={data.players || []}
+        userTxRecords={data.userTxRecords || []}
         ledger={data.balanceSummary?.ledger || []}
         topupRequests={data.topupRequests || []}
         deposits={data.deposits || []}

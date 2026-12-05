@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,7 @@ import { fmtTk } from "../../types";
 
 interface SubAgentDetailsTabsProps {
   players: any[];
+  userTxRecords: any[];
   ledger: any[];
   topupRequests: any[];
   deposits: any[];
@@ -33,8 +34,19 @@ const statusClass = (status: string) => {
   return "bg-amber-500/15 text-amber-400 border-amber-500/30";
 };
 
+const txTypeClass = (type: string) => {
+  if (type === "DEPOSIT")
+    return "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+  if (type === "MANUAL_DEPOSIT")
+    return "bg-sky-500/15 text-sky-400 border-sky-500/30";
+  if (type === "MANUAL_WITHDRAW")
+    return "bg-orange-500/15 text-orange-400 border-orange-500/30";
+  return "bg-rose-500/15 text-rose-400 border-rose-500/30";
+};
+
 export default function SubAgentDetailsTabs({
   players,
+  userTxRecords,
   ledger,
   topupRequests,
   deposits,
@@ -42,22 +54,54 @@ export default function SubAgentDetailsTabs({
   bankingNumbers,
 }: SubAgentDetailsTabsProps) {
   const [playerSearch, setPlayerSearch] = useState("");
+  const [txSearch, setTxSearch] = useState("");
+  const [txTypeFilter, setTxTypeFilter] = useState<string>("ALL");
 
-  const filteredPlayers = players.filter((p) => {
+  const filteredPlayers = useMemo(() => {
     const q = playerSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.name?.toLowerCase().includes(q) ||
-      p.phone?.toLowerCase().includes(q) ||
-      p.playerId?.toLowerCase().includes(q)
+    if (!q) return players;
+    return players.filter(
+      (p) =>
+        p.name?.toLowerCase().includes(q) ||
+        p.phone?.toLowerCase().includes(q) ||
+        p.playerId?.toLowerCase().includes(q)
     );
-  });
+  }, [players, playerSearch]);
+
+  const filteredTxRecords = useMemo(() => {
+    const q = txSearch.trim().toLowerCase();
+    return userTxRecords.filter((r) => {
+      if (txTypeFilter !== "ALL" && r.type !== txTypeFilter) return false;
+      if (!q) return true;
+      return (
+        r.user?.phone?.toLowerCase().includes(q) ||
+        r.user?.playerId?.toLowerCase().includes(q) ||
+        r.user?.name?.toLowerCase().includes(q) ||
+        r.reference?.toLowerCase().includes(q) ||
+        r.method?.toLowerCase().includes(q)
+      );
+    });
+  }, [userTxRecords, txSearch, txTypeFilter]);
+
+  const txTotals = useMemo(() => {
+    let dep = 0;
+    let wd = 0;
+    for (const r of filteredTxRecords) {
+      if (r.status !== "APPROVED") continue;
+      if (r.type === "DEPOSIT" || r.type === "MANUAL_DEPOSIT") dep += r.amount;
+      else wd += r.amount;
+    }
+    return { dep, wd, net: dep - wd };
+  }, [filteredTxRecords]);
 
   return (
-    <Tabs defaultValue="players" className="w-full space-y-4">
+    <Tabs defaultValue="user-records" className="w-full space-y-4">
       <TabsList className="bg-[#0c1220] border border-[#1e293b] p-1 h-auto flex-wrap justify-start">
+        <TabsTrigger value="user-records" className="text-xs font-semibold">
+          User Deposit / Withdraw Record ({userTxRecords.length})
+        </TabsTrigger>
         <TabsTrigger value="players" className="text-xs font-semibold">
-          Players ({players.length})
+          Per-User Summary ({players.length})
         </TabsTrigger>
         <TabsTrigger value="ledger" className="text-xs font-semibold">
           Credit Ledger &amp; Top-ups ({ledger.length + topupRequests.length})
@@ -73,7 +117,151 @@ export default function SubAgentDetailsTabs({
         </TabsTrigger>
       </TabsList>
 
-      {/* PLAYERS TAB */}
+      {/* UNIFIED USER DEPOSIT & WITHDRAW RECORD TAB */}
+      <TabsContent value="user-records" className="space-y-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 bg-[#0c1220] border border-[#1e293b] rounded-[3px] p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={txSearch}
+              onChange={(e) => setTxSearch(e.target.value)}
+              placeholder="Search user phone, ID, TrxID..."
+              className="w-60 bg-slate-950 border-slate-800 text-xs h-8"
+            />
+            <div className="flex flex-wrap items-center gap-1 bg-slate-950 p-0.5 border border-slate-800 rounded-[2px]">
+              {[
+                { id: "ALL", label: "All" },
+                { id: "DEPOSIT", label: "Deposit" },
+                { id: "MANUAL_DEPOSIT", label: "Manual Dep" },
+                { id: "WITHDRAW", label: "Withdraw" },
+                { id: "MANUAL_WITHDRAW", label: "Manual W/D" },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTxTypeFilter(f.id)}
+                  className={`px-2 py-1 text-[10px] font-mono font-bold rounded-[2px] cursor-pointer ${
+                    txTypeFilter === f.id
+                      ? "bg-amber-500 text-black"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+            <span className="text-emerald-400">
+              Dep: <strong>{fmtTk(txTotals.dep)}</strong>
+            </span>
+            <span className="text-rose-400">
+              W/D: <strong>{fmtTk(txTotals.wd)}</strong>
+            </span>
+            <span
+              className={
+                txTotals.net >= 0 ? "text-amber-400" : "text-rose-400"
+              }
+            >
+              Net: <strong>{fmtTk(txTotals.net)}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto border border-[#1e293b] rounded-[3px] bg-[#0c1220]">
+          <Table>
+            <TableHeader className="bg-slate-900/90">
+              <TableRow className="border-slate-800">
+                <TableHead>Date</TableHead>
+                <TableHead>Player</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Amount</TableHead>
+                <TableHead>Method &amp; Reference</TableHead>
+                <TableHead>By</TableHead>
+                <TableHead className="text-right">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredTxRecords.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={7}
+                    className="text-center py-8 text-slate-400 text-xs"
+                  >
+                    No deposit or withdraw records found for this sub-agent.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filteredTxRecords.map((r) => {
+                  const isDep =
+                    r.type === "DEPOSIT" || r.type === "MANUAL_DEPOSIT";
+                  return (
+                    <TableRow key={r.id} className="border-slate-800/70">
+                      <TableCell className="text-[11px] font-mono text-slate-400 whitespace-nowrap">
+                        {new Date(r.createdAt).toLocaleString()}
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          href={`/users/${r.user?.id}`}
+                          className="flex flex-col hover:underline"
+                        >
+                          <span className="font-bold text-sky-400 text-xs">
+                            {r.user?.phone || r.user?.playerId}
+                          </span>
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            ID: {r.user?.playerId}
+                          </span>
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className={`${txTypeClass(r.type)} text-[10px] whitespace-nowrap`}
+                        >
+                          {r.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs whitespace-nowrap">
+                        <span
+                          className={`font-bold ${
+                            isDep ? "text-emerald-400" : "text-rose-400"
+                          }`}
+                        >
+                          {isDep ? "+" : "-"}
+                          {fmtTk(r.amount)}
+                        </span>
+                        {r.bonus > 0 && (
+                          <span className="block text-[10px] text-purple-400">
+                            +{fmtTk(r.bonus)} bonus
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs font-mono text-slate-300">
+                        <div>{r.method}</div>
+                        <div className="text-[10px] text-amber-300">
+                          {r.reference}
+                          {r.note ? ` • ${r.note}` : ""}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-[11px] text-slate-400">
+                        {r.adminName || "-"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge
+                          className={`${statusClass(r.status)} text-[10px]`}
+                        >
+                          {r.status}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </TabsContent>
+
+      {/* PER-USER SUMMARY (PLAYERS TAB) */}
       <TabsContent value="players" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <Input
@@ -92,18 +280,19 @@ export default function SubAgentDetailsTabs({
             <TableHeader className="bg-slate-900/90">
               <TableRow className="border-slate-800">
                 <TableHead>Player</TableHead>
+                <TableHead>Total Deposit</TableHead>
+                <TableHead>Total Withdraw</TableHead>
+                <TableHead>Net (Dep - W/D)</TableHead>
                 <TableHead>Wallet Balance</TableHead>
-                <TableHead>Turnover</TableHead>
-                <TableHead>Total Bet / Win</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Joined</TableHead>
+                <TableHead>Bet / Win</TableHead>
+                <TableHead className="text-right">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredPlayers.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={6}
+                    colSpan={7}
                     className="text-center py-8 text-slate-400 text-xs"
                   >
                     No players found under this sub-agent.
@@ -125,11 +314,39 @@ export default function SubAgentDetailsTabs({
                         </span>
                       </Link>
                     </TableCell>
-                    <TableCell className="font-mono font-bold text-emerald-400 text-xs">
-                      {fmtTk(p.balance)}
+                    <TableCell className="font-mono text-xs">
+                      <span className="font-bold text-emerald-400">
+                        {fmtTk(p.totalDeposit)}
+                      </span>
+                      <span className="block text-[10px] text-slate-400">
+                        {p.depositCount} tx
+                        {p.manualDeposit > 0
+                          ? ` • Man: ${fmtTk(p.manualDeposit)}`
+                          : ""}
+                      </span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-amber-300">
-                      {fmtTk(p.turnOver)}
+                    <TableCell className="font-mono text-xs">
+                      <span className="font-bold text-rose-400">
+                        {fmtTk(p.totalWithdraw)}
+                      </span>
+                      <span className="block text-[10px] text-slate-400">
+                        {p.withdrawCount} tx
+                        {p.manualWithdraw > 0
+                          ? ` • Man: ${fmtTk(p.manualWithdraw)}`
+                          : ""}
+                      </span>
+                    </TableCell>
+                    <TableCell
+                      className={`font-mono font-bold text-xs ${
+                        (p.netDepositWithdraw ?? 0) >= 0
+                          ? "text-amber-400"
+                          : "text-rose-400"
+                      }`}
+                    >
+                      {fmtTk(p.netDepositWithdraw)}
+                    </TableCell>
+                    <TableCell className="font-mono font-bold text-sky-300 text-xs">
+                      {fmtTk(p.balance)}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       <span className="text-slate-200">{fmtTk(p.totalBet)}</span>{" "}
@@ -138,7 +355,7 @@ export default function SubAgentDetailsTabs({
                         {fmtTk(p.totalWin)}
                       </span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <Badge
                         className={
                           p.isBanned
@@ -148,9 +365,6 @@ export default function SubAgentDetailsTabs({
                       >
                         {p.isBanned ? "BANNED" : "ACTIVE"}
                       </Badge>
-                    </TableCell>
-                    <TableCell className="text-right text-[11px] font-mono text-slate-400">
-                      {new Date(p.createdAt).toLocaleDateString("en-GB")}
                     </TableCell>
                   </TableRow>
                 ))
