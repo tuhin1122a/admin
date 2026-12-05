@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Gamepad2, RefreshCw } from "lucide-react";
+import { Gamepad2, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import useCurrentUser from "@/hook/useCurrentUser";
 import {
   BetHistorySummaryCards,
   BetSummaryStats,
@@ -13,6 +15,9 @@ import {
 } from "./components/BetHistoryTableCard";
 
 export default function AdminBetHistoryPage() {
+  const currentUser = useCurrentUser();
+  const isSuperAdmin = (currentUser as any)?.role === "ADMIN";
+  const [cleaning, setCleaning] = useState(false);
   const [bets, setBets] = useState<AdminBetRow[]>([]);
   const [summary, setSummary] = useState<BetSummaryStats>({
     totalBet: 0,
@@ -63,6 +68,47 @@ export default function AdminBetHistoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
 
+  const handleCleanForeignBets = async () => {
+    try {
+      setCleaning(true);
+      const previewRes = await fetch("/api/bet-history?dryRun=1", {
+        method: "DELETE",
+      });
+      const preview = await previewRes.json();
+      if (!previewRes.ok || !preview.success) {
+        toast.error(preview.error || "Failed to scan foreign bets");
+        return;
+      }
+
+      if (!preview.foreignCount) {
+        toast.success("No other-site bets found! Your bet history is clean.");
+        return;
+      }
+
+      const ok = window.confirm(
+        `Found ${preview.foreignCount} foreign bets from the other site (Total Bet: ৳${Number(
+          preview.foreignBetSum || 0
+        ).toLocaleString()}).\n\nYour own site bets (${preview.ownCount}) will be kept safe.\n\nDelete these ${preview.foreignCount} other-site bets?`
+      );
+      if (!ok) return;
+
+      const delRes = await fetch("/api/bet-history", { method: "DELETE" });
+      const delData = await delRes.json();
+      if (delRes.ok && delData.success) {
+        toast.success(
+          `Cleaned ${delData.deletedCount} other-site bets! Remaining: ${delData.remainingCount}`
+        );
+        loadBets(1, statusFilter, search);
+      } else {
+        toast.error(delData.error || "Cleanup failed");
+      }
+    } catch {
+      toast.error("Network error while cleaning foreign bets");
+    } finally {
+      setCleaning(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
@@ -78,16 +124,29 @@ export default function AdminBetHistoryPage() {
             post-round wallet balances.
           </p>
         </div>
-        <Button
-          onClick={() => loadBets(page, statusFilter, search)}
-          disabled={loading}
-          className="bg-amber-500 hover:bg-amber-600 text-black font-semibold"
-        >
-          <RefreshCw
-            className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`}
-          />
-          Refresh Bets
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isSuperAdmin && (
+            <Button
+              onClick={handleCleanForeignBets}
+              disabled={cleaning || loading}
+              variant="outline"
+              className="border-rose-500/40 text-rose-400 hover:bg-rose-500/10 font-semibold cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              {cleaning ? "Scanning..." : "Clean Other Site Bets"}
+            </Button>
+          )}
+          <Button
+            onClick={() => loadBets(page, statusFilter, search)}
+            disabled={loading}
+            className="bg-amber-500 hover:bg-amber-600 text-black font-semibold cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-4 h-4 mr-2 ${loading ? "animate-spin" : ""}`}
+            />
+            Refresh Bets
+          </Button>
+        </div>
       </div>
 
       <BetHistorySummaryCards summary={summary} />

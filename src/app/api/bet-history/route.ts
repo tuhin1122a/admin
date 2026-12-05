@@ -148,3 +148,113 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: INTERNAL_SERVER_ERROR }, { status: 500 });
   }
 }
+
+const OTHER_SITE_PREFIX = "99"; // 9xBaji prefix (foreign to RK444)
+const OWN_SITE_PREFIX = "11"; // RK444 prefix
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const session = await auth();
+    if (!session?.user || (session.user as any).role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const dryRun = searchParams.get("dryRun") === "1";
+
+    const [allBets, allSessions] = await Promise.all([
+      db.betHistory.findMany({
+        select: {
+          id: true,
+          userId: true,
+          memberAccount: true,
+          gameUid: true,
+          betAmount: true,
+          winAmount: true,
+          createdAt: true,
+        },
+      }),
+      db.gameSession.findMany({
+        select: {
+          userId: true,
+          gameUid: true,
+          startedAt: true,
+          endedAt: true,
+          updatedAt: true,
+        },
+      }),
+    ]);
+
+    const sessionsByUser = new Map<string, typeof allSessions>();
+    for (const s of allSessions) {
+      const list = sessionsByUser.get(s.userId) || [];
+      list.push(s);
+      sessionsByUser.set(s.userId, list);
+    }
+
+    const foreignIds: string[] = [];
+    let foreignBetSum = 0;
+
+    for (const bet of allBets) {
+      const digits = String(bet.memberAccount || "").replace(/\D/g, "");
+
+      // Explicit own-site prefix -> always keep
+      if (digits.startsWith(OWN_SITE_PREFIX) && digits.length >= 10) {
+        continue;
+      }
+
+      // Explicit other-site prefix -> always foreign
+      if (digits.startsWith(OTHER_SITE_PREFIX) && digits.length >= 10) {
+        foreignIds.push(bet.id);
+        foreignBetSum += Number(bet.betAmount ?? 0);
+        continue;
+      }
+
+      // Legacy unprefixed bet: keep ONLY if this site has a matching GameSession for that user around bet time
+      const userSessions = sessionsByUser.get(bet.userId) || [];
+      const betMs = new Date(bet.createdAt).getTime();
+      const hasMatchingSession = userSessions.some((s) => {
+        const startMs = new Date(s.startedAt).getTime() - 5 * 60 * 1000;
+        const endBase = s.endedAt || s.updatedAt || s.startedAt;
+        const endMs = new Date(endBase).getTime() + 60 * 60 * 1000;
+        return betMs >= startMs && betMs <= endMs;
+      });
+
+      if (!hasMatchingSession) {
+        foreignIds.push(bet.id);
+        foreignBetSum += Number(bet.betAmount ?? 0);
+      }
+    }
+
+    if (dryRun) {
+      return NextResponse.json({
+        success: true,
+        dryRun: true,
+        totalBets: allBets.length,
+        foreignCount: foreignIds.length,
+        ownCount: allBets.length - foreignIds.length,
+        foreignBetSum: Number(foreignBetSum.toFixed(2)),
+      });
+    }
+
+    let deletedCount = 0;
+    const chunkSize = 500;
+    for (let i = 0; i < foreignIds.length; i += chunkSize) {
+      const chunk = foreignIds.slice(i, i + chunkSize);
+      const res = await db.betHistory.deleteMany({
+        where: { id: { in: chunk } },
+      });
+      deletedCount += res.count;
+    }
+
+    return NextResponse.json({
+      success: true,
+      dryRun: false,
+      deletedCount,
+      remainingCount: allBets.length - deletedCount,
+    });
+  } catch (error) {
+    console.error("DELETE /api/bet-history error:", error);
+    return NextResponse.json({ error: INTERNAL_SERVER_ERROR }, { status: 500 });
+  }
+}
